@@ -94,15 +94,17 @@ in it is done or needs you, else `·`, in that status's colour.
 
 ## How it behaves
 
-- **Agent status marks:** working is a 12px `working` spinner, one turn every 0.9s;
+- **Agent status marks:** working is a 12px `working` spinner, one turn every 0.9s (held
+  still while the window isn't in front);
   blocked is a "Needs you" pill (18px tall, 6px padding, radius 5, 10.5px semibold
   `blocked` on `blocked` at alpha `26`); done is a 7px `done` dot; idle is a 7px ring
   (1.5px, `idle`). Sub-agents never show done (their parent's done is the news); a
-  sub-agent's error shows as blocked.
+  sub-agent's error shows as blocked. A kept sub-agent (one with a pane) keeps its own
+  status, done included, and gets no row of its own unless pinned.
 - **Time in state:** `<1m`, then minutes, hours, days (`14m`, `3h`, `2d`). The clock
   restarts when the state changes; done and idle count as one state. Kept across restarts.
 - **Clicks:** a heading shows its space; an agent or terminal row focuses its pane; a
-  sub-agent opens a peek of it. A project's chevron folds it: folded, it shows the count of
+  sub-agent opens a peek of it, or its pane when it has one. A project's chevron folds it: folded, it shows the count of
   its terminals and its most urgent state. A click on a machine's header folds the card.
   Right-click a heading for Herdr's space menu. **+** makes a new space (on that machine
   from a machine's header or its "New space there"). On the rail, a machine needing a
@@ -113,10 +115,13 @@ in it is done or needs you, else `·`, in that status's colour.
   while dragged, a 2px `accent` line where it lands). A machine's header onto another card
   puts the machine above it (top half) or below it (bottom half), with a 2px `accent` line
   5px outside the card. The machine order is kept; until one is dragged it is this
-  computer, connected machines, then the rest, each by name.
+  computer, connected machines, then the rest, each by name. A drag carries on if the
+  pointer leaves the sidebar and comes back; a release anywhere, or a press outside, ends it.
 - **Keys:** `raster.next` / `raster.prev` move one stop down or up and wrap. Each agent and
   terminal under an open project is a stop; an empty or folded project is one stop; folded
-  machines are skipped. Herdr's `agent.next` / `agent.prev` follow the list's agent order.
+  machines are skipped; the card a move lands on scrolls into view. Herdr's `agent.next`,
+  `agent.prev` and `agent.select` follow the agents as drawn, card by card, folded machines
+  and projects skipped (`setAgentOrder`, told only when the order changes).
   `pane.go` onto the sidebar gives the list the keyboard; ↑/↓ walk it there, and Enter, →
   or Esc go back to the focused pane.
 - **What moves:** the rainbow strip, there and back, only while the window is in front: by
@@ -136,7 +141,8 @@ in it is done or needs you, else `·`, in that status's colour.
   `agents` mod.
 - `layouts/main-raster.json`: Herdr's `main` with its `spaces` and `agents` blocks replaced
   by one `spaces` block (`weight: 1`, `min: 90`) holding `{"mod": "raster"}`.
-- `keys.json`: `"layout:main-raster": { "alt-up": "raster.prev", "alt-down": "raster.next" }`.
+- `keys.json`: `"layout:main-raster": { "alt-up": "raster.prev", "alt-down": "raster.next" }`;
+  here also `"alt-shift-1"` … `"alt-shift-9"` (and `"alt-!"` … `"alt-("`) to `agent.select:1` … `:9`.
 - Layout props, all optional: `cloneRoots`, the folders searched for clones on this
   computer (default `projects code src dev Developer git repos work Documents/github.com`,
   relative to home); `kinds`, `{ "<machine>" | "local": "<kind>" | { kind, host } }`, sets

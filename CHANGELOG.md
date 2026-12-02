@@ -28,13 +28,27 @@ Sections use these headings, leaving out any with nothing in them: **New**,
   four times, at most six places at once, and only when a branch or ref changed, not on
   every `git status` an agent runs. The machine list is read when Herdr's machines change
   rather than every 15 seconds. Only the status files that changed are read. Working rows
-  breathe, and agents' clocks tick, only while Herdr is in front. Repos no longer shown
-  give back their folder watch.
+  breathe, spinners turn and agents' clocks tick only while Herdr is in front. Repos no
+  longer shown give back their folder watch.
 - **Rows no longer read a "NEEDS YOU" from `fleet.live`.** The mod that shared it is
   gone; the "Needs you" pill, from Herdr's own agent states, is unchanged.
 
 ### Fixed
 
+- **A sub-agent with its own pane shows once.** It had a row under its parent and
+  another of its own. It now sits only under its parent (unless pinned), with its own
+  status, done included, and clicking it goes to its pane.
+- **Herdr's agent keys follow the sidebar.** `agent.next`, `agent.prev` and
+  `agent.select` (Alt+Shift+1…9 here) went through agents in Herdr's space order, not
+  card by card as drawn. They now follow the cards top to bottom, skipping folded
+  machines and spaces.
+- **Alt+↑/↓ keeps the row it moves to in view.** With machine cards, moving to a
+  space on a card below the fold left it off screen; that card now scrolls in.
+- **Titles keep a leading bracket or emoji.** "[web] login" lost its "[web]", and a
+  title that is a path behind a status glyph counted as a name. Raster now cleans
+  titles the way Herdr's own sidebar does.
+- **A space whose name starts with an emoji shows the whole emoji on its tile.** Flags,
+  skin tones and joined emoji were cut to their first code point.
 - **A worktree sits under its project even when the main checkout has no space.** A
   space in a worktree was titled after the worktree's folder ("ISSUE-19") whenever no
   space was open in the repo's main checkout on that machine. It now goes under a
@@ -45,9 +59,9 @@ Sections use these headings, leaving out any with nothing in them: **New**,
 - **Machine cards no longer get stuck mid-drag.** A press on a card's header became a
   drag at once, and a release outside the sidebar never ended it, so the card stayed
   faded with a drop line following the pointer, and the shown machine's card filled
-  with its rainbow. A drag now starts only once the pointer moves, ends when the
-  pointer leaves the sidebar or you click elsewhere, and a dragged card is drawn
-  without its rainbow.
+  with its rainbow. A drag now starts only once the pointer moves, carries on if the
+  pointer leaves the sidebar and comes back, ends on a release anywhere in the window or
+  a click elsewhere, and a dragged card is drawn without its rainbow.
 - **Alt+↑/↓ follows the machine cards as drawn.** With more than one machine, the
   keys walked spaces in Herdr's own order, so after reordering the cards they jumped
   between machines and skipped some. They now go card by card, top to bottom.
