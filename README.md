@@ -34,7 +34,8 @@ where you are and move between agent sessions without hunting.
 - **See every machine as a card.** Each machine added to Herdr (`hc machine add`) gets a
   card with an icon and colour for what it is: Omarchy, macOS, Raspberry Pi, Windows (WSL),
   a container, FreeBSD, sixteen Linux distributions, or any other Linux. The card of the
-  machine you're looking at has a slowly moving rainbow edge. A machine that is away says
+  machine you're looking at has a rainbow edge that moves a step once a minute (the
+  palette's Rainbow commands switch it off, make it slide smoothly, or change its speed). A machine that is away says
   why ("unreachable", or "needs a login" with the `hc machine login` command to copy).
 - **Put the cards in your order.** Drag a machine's header onto another card: the top half
   puts it above, the bottom half below. The order is kept.
@@ -166,7 +167,8 @@ outside its own folder:
   under the clone folders above and reads each one's `origin` URL.
 - **A logo search and `magick`**, once per repo, writing the PNG into
   `~/.config/herdr-app/mods/raster/projects/`.
-- **Herdr's `hc machine`**: `ls` every 15 seconds; `rm` and `add` only when you click
+- **Herdr's `hc machine`**: `ls` when Herdr's list of machines changes, and once a minute
+  while the window is in front; `rm` and `add` only when you click
   **Connect** on a machine that was rebuilt.
 
 Nothing reaches the internet. Commands on other machines go through Herdr's own connection

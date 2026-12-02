@@ -12,6 +12,11 @@ Sections use these headings, leaving out any with nothing in them: **New**,
 
 ### New
 
+- **The rainbow edge moves once a minute, and you can tune it.** It used to slide every
+  frame, which keeps the whole window redrawing. Now it moves a step once a minute by
+  default, and holds still while Herdr isn't in front. The command palette's Rainbow
+  commands switch it on and off, choose smooth or stepped, and make it faster or slower.
+
 - **Agents that never titled themselves can show their session's name.** A Claude
   Code session started by a script often keeps the title "Claude Code". Point the
   new `statusDir` setting at a folder of its status-line JSON and Raster shows the
@@ -19,11 +24,20 @@ Sections use these headings, leaving out any with nothing in them: **New**,
 
 ### Changed
 
+- **Raster does much less in the background.** Git is asked twice per place instead of
+  four times, at most six places at once, and only when a branch or ref changed, not on
+  every `git status` an agent runs. The machine list is read when Herdr's machines change
+  rather than every 15 seconds. Only the status files that changed are read. Working rows
+  breathe, and agents' clocks tick, only while Herdr is in front. Repos no longer shown
+  give back their folder watch.
 - **Rows no longer read a "NEEDS YOU" from `fleet.live`.** The mod that shared it is
   gone; the "Needs you" pill, from Herdr's own agent states, is unchanged.
 
 ### Fixed
 
+- **A slow answer from another machine no longer drops a space's repo grouping.** Its
+  logo and worktree grouping stay until git answers, instead of vanishing and coming back.
+- **A damaged saved value no longer takes the sidebar down.** It starts from defaults.
 - **Machine cards no longer get stuck mid-drag.** A press on a card's header became a
   drag at once, and a release outside the sidebar never ended it, so the card stayed
   faded with a drop line following the pointer, and the shown machine's card filled

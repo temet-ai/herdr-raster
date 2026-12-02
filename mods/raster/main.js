@@ -8,7 +8,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { spaces, machines, panes, agents, terminals, focused, setAgentOrder, run, nextCommand, openOverlay, settings, exec, hc, theme, shared, setShared, watchFolder, readTextFile, window, layout, appHome, home, props } from "herdr";
+import { spaces, machines, panes, agents, terminals, focused, setAgentOrder, run, nextCommand, openOverlay, settings, exec, hc, theme, shared, setShared, watchFolder, readTextFile, window, layout, appHome, home, props, notify } from "herdr";
 
 // Project icons: a repo's own logo in place of its letter. Kept as a 64px PNG in
 // projects/<repo>.png here; put your own file there to choose one (it wins). Found in
@@ -127,6 +127,30 @@ const base = (path) => path.replace(/\/+$/, "").split("/").pop();
 // Changes made outside Herdr (an editor's save, a commit in another app): looked
 // for this often, in repos the list shows, while the window is in front.
 const FALLBACK = 60000;
+// The machine list (`hc machine ls`) is read again when Herdr's own list of machines
+// changes; this is only the fallback, and only while the window is in front.
+const MACHINES_FALLBACK = 60000;
+// Git reads at once: a machine's core runs at most 16 commands at a time.
+const AT_ONCE = 6;
+// A repo's git folder changes on every `git status` (its index); only these can move a
+// branch or its ahead/behind: HEAD (each worktree's too), refs and packed refs.
+const REF_CHANGE = /\/(HEAD|packed-refs)$|\/refs\//;
+
+// The shown machine's rainbow edge. Every frame of motion redraws the whole window,
+// so it moves only while the window is in front: "step" moves it one step every
+// `every` seconds (one redraw), "smooth" every frame, `seconds` a sweep. The palette's
+// Rainbow commands switch and tune it (kept here); faster and slower tune the mode on.
+const RAINBOW = { on: true, motion: "step", seconds: 16, every: 60 };
+const RAINBOW_SECONDS = [4, 8, 16, 32, 64, 128, 256];
+const RAINBOW_EVERY = [5, 15, 30, 60, 120, 300];
+const STEPS = 8; // steps in one sweep
+const SWEEP = 600; // how far the hue strip slides each way, px
+
+// A saved value, or `fallback` when there is none or it can't be read.
+const stored = (key, fallback, ok = () => true) => {
+  try { const v = JSON.parse(localStorage.getItem(key) ?? "null"); return v !== null && ok(v) ? v : fallback; } catch { return fallback; }
+};
+const isObject = (v) => typeof v === "object" && !Array.isArray(v);
 
 // What a stored color name looks like on an avatar (the same in every mod
 // that draws space avatars): one strong color per hue, light and dark alike.
@@ -162,10 +186,15 @@ export default class Spaces extends View {
     this.statusDir = typeof given.statusDir === "string" && given.statusDir
       ? (given.statusDir.startsWith("/") ? given.statusDir : `${home()}/${given.statusDir}`) : null;
     this.sessionNames = {}; // terminal -> its session's name
+    this.namesRead = new Set(); // terminals whose file was read at least once
+    // The folder holds a file for every terminal that ever ran Claude Code: read only
+    // the files a change names (a batch naming the folder itself means all of them).
     if (this.statusDir) cx.spawn(async (cx) => {
+      let changed = null; // null: every agent's file
       for (;;) {
-        if (await this.readNames()) cx.notify();
-        await watchFolder(this.statusDir);
+        if (await this.readNames(changed)) cx.notify();
+        const paths = await watchFolder(this.statusDir);
+        changed = paths.includes(this.statusDir) ? null : new Set(paths.map(base));
       }
     });
     this.git = {}; // where() -> { name, branch, ahead, behind, repo, linked }, null: not a repo
@@ -175,7 +204,7 @@ export default class Spaces extends View {
     this.busy = {}; // pane -> an agent working or a program in front of its shell
     this.ready = {}; // machine -> its layout was readable at the last look
     this.at = {}; // space -> its where() at the last look
-    this.watching = new Set(); // local repos' git folders
+    this.watching = new Map(); // local repos' git folders -> their pending watch
     // Spaces made while this runs wait (at most a moment) for their git, so a
     // worktree appears under its repo instead of jumping there.
     this.shown = new Set(spaces().map((s) => s.id));
@@ -183,27 +212,39 @@ export default class Spaces extends View {
     this.pressed = null;
     this.over = null;
     this.machines = [];
-    this.reconnecting = JSON.parse(localStorage.getItem("machines.reconnecting") ?? "{}");
-    for (const state of Object.values(this.reconnecting)) state.busy = false;
-    this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]"));
+    // A damaged saved value falls back to none rather than taking the sidebar down.
+    this.reconnecting = stored("machines.reconnecting", {}, isObject);
+    for (const state of Object.values(this.reconnecting)) if (state) state.busy = false;
+    this.folded = new Set(stored("machines.folded", [], Array.isArray));
     // Machine order, set by dragging a machine's card ("" is this computer); null: never set.
-    this.machineOrder = JSON.parse(localStorage.getItem("machines.order") ?? "null");
+    this.machineOrder = stored("machines.order", null, Array.isArray);
     this.mPressed = undefined; // the machine being dragged (null is this computer)
     this.mOver = undefined;
     this.mFrom = null; // where the press on a machine's header was
     this.mDragging = false; // the press has moved far enough to be a drag
     this.projectIcons = {}; // repo name -> its icon's path here, null: none (or looking)
-    this.kinds = JSON.parse(localStorage.getItem("machines.kinds") ?? "{}");
+    this.kinds = stored("machines.kinds", {}, isObject);
     this.detecting = new Set();
-    this.foldedSpaces = new Set(JSON.parse(localStorage.getItem("spaces.folded") ?? "[]"));
+    this.foldedSpaces = new Set(stored("spaces.folded", [], Array.isArray));
     // Each agent's last state and when it changed (ms), kept across restarts.
-    this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}");
+    this.changed = stored("changed", {}, isObject);
     this.bySpace = new Map();
     this.shellsBySpace = new Map();
     this.ps = [];
-    cx.timer.every(30000, (cx) => cx.notify());
+    this.rainbow = { ...RAINBOW, ...stored("rainbow", {}, isObject) };
+    // Whether the window is in front: motion and fallbacks run only then (see checkNew).
+    this.active = window()?.active !== false;
+    this.ticks = 0;
+    // The agents' clocks ("4m"), while someone may be looking.
+    cx.timer.every(30000, (cx) => { if (this.active) cx.notify(); });
     this.refreshMachines(cx);
-    cx.timer.every(15000, cx => this.refreshMachines(cx));
+    cx.timer.every(MACHINES_FALLBACK, (cx) => { if (this.active) this.refreshMachines(cx); });
+    // A stepped rainbow redraws when its step changes, only while it's drawn and the
+    // window is in front: this looks at the clock, which costs no redraw.
+    cx.timer.every(1000, (cx) => {
+      const r = this.rainbow;
+      if (this.active && this.rainbowShown && r.on && r.motion === "step" && this.rainbowStep() !== this.stepDrawn) cx.notify();
+    });
     // Refresh only when the refs could have changed (see `due`).
     cx.timer.every(250, (cx) => this.checkNew(cx));
     this.rows = [];
@@ -217,6 +258,7 @@ export default class Spaces extends View {
         const c = await nextCommand();
         if (c === "next" || c === "prev") this.step(c === "next" ? 1 : -1);
         if (c === "focus") this.handle.focus();
+        if (c.startsWith("rainbow")) this.tuneRainbow(c);
         cx.notify();
       }
     });
@@ -251,7 +293,51 @@ export default class Spaces extends View {
     else run("space.select", { id: next.space });
   }
 
+  // The palette's Rainbow commands: on/off, smooth/stepped, faster/slower. Kept here.
+  tuneRainbow(c) {
+    const r = this.rainbow;
+    if (c === "rainbow") r.on = !r.on;
+    if (c === "rainbow-motion") { r.motion = r.motion === "step" ? "smooth" : "step"; r.on = true; }
+    if (c === "rainbow-faster" || c === "rainbow-slower") {
+      // Stepped: how often it steps; smooth: how long a sweep takes.
+      const [key, list] = r.motion === "step" ? ["every", RAINBOW_EVERY] : ["seconds", RAINBOW_SECONDS];
+      const at = list.indexOf(r[key]);
+      const i = (at === -1 ? list.indexOf(RAINBOW[key]) : at) + (c === "rainbow-faster" ? -1 : 1);
+      r[key] = list[Math.max(0, Math.min(list.length - 1, i))];
+      r.on = true;
+    }
+    localStorage.setItem("rainbow", JSON.stringify(r));
+    notify({ title: !r.on ? "Rainbow: still" : r.motion === "step" ? `Rainbow: a step every ${r.every} s` : `Rainbow: smooth, ${r.seconds} s a sweep`, timeout: 2500 });
+  }
+
+  // The stepped rainbow's step now: one every `every` seconds.
+  rainbowStep() {
+    return Math.floor(Date.now() / ((this.rainbow.every ?? RAINBOW.every) * 1000));
+  }
+
+  // Where the hue strip is: back and forth, a sweep each way per `seconds` (smooth) or
+  // per STEPS steps (stepped).
+  rainbowAt() {
+    const r = this.rainbow;
+    const phase = r.motion === "step" ? (this.rainbowStep() % (2 * STEPS)) / STEPS
+      : (Date.now() % (2 * r.seconds * 1000)) / (r.seconds * 1000);
+    return -SWEEP + SWEEP * (phase < 1 ? phase : 2 - phase);
+  }
+
   checkNew(cx) {
+    // The window coming to the front catches up at once (motion, clocks, the machine
+    // list, git fallbacks); while it isn't, this looks once a second, not four times.
+    const active = window()?.active !== false;
+    if (active !== this.active) {
+      this.active = active;
+      if (active && Date.now() - (this.machinesAt ?? 0) > 15000) this.refreshMachines(cx);
+      cx.notify();
+    }
+    if (!active && ++this.ticks % 4) return;
+    // Herdr's own machine list changed (one went away or came back): read ours again.
+    const seen = machines().map((m) => `${m.name}:${m.layout}`).join(",");
+    if (this.machinesSeen !== undefined && seen !== this.machinesSeen) this.refreshMachines(cx);
+    this.machinesSeen = seen;
     const now = Date.now();
     const sp = spaces();
     for (const s of sp) if (!this.shown.has(s.id)) this.born[s.id] ??= now;
@@ -351,10 +437,15 @@ export default class Spaces extends View {
   }
 
   refreshMachines(cx) {
+    this.machinesAt = Date.now();
     cx.spawn(async cx => {
-      try { const r = await hc(["machine", "ls", "--json"]); if (r.code === 0) this.machines = (JSON.parse(r.stdout).machines ?? []).filter((m) => !m.temporary); } catch {}
+      let list = this.machines;
+      try { const r = await hc(["machine", "ls", "--json"]); if (r.code === 0) list = (JSON.parse(r.stdout).machines ?? []).filter((m) => !m.temporary); } catch {}
+      // A redraw is the whole window: only when the list says something new.
+      const changed = JSON.stringify(list) !== JSON.stringify(this.machines);
+      this.machines = list;
       this.detectKinds(cx);
-      cx.notify();
+      if (changed) cx.notify();
     });
   }
 
@@ -444,10 +535,15 @@ export default class Spaces extends View {
       while (this.pending.size) {
         const keys = [...this.pending];
         this.pending.clear();
-        await Promise.all(keys.map((key) => this.check(key, cx)));
+        // At most AT_ONCE places at a time, so a machine's core isn't asked for more
+        // than it runs at once.
+        await Promise.allSettled(Array.from({ length: Math.min(AT_ONCE, keys.length) }, async () => {
+          while (keys.length) await this.check(keys.shift(), cx);
+        }));
       }
+      // Repos no longer shown give their watch back (Herdr has 64 for every mod).
       const used = new Set(Object.values(this.git).filter(Boolean).map((g) => JSON.parse(g.repo)).filter(([on]) => !on).map(([, repo]) => repo));
-      for (const repo of this.watching) if (!used.has(repo)) this.watching.delete(repo);
+      for (const [repo, pending] of this.watching) if (!used.has(repo)) { this.watching.delete(repo); pending?.cancel(); }
       this.refreshing = false;
       cx.notify();
     });
@@ -459,27 +555,38 @@ export default class Spaces extends View {
     this.checked[key] = Date.now();
     this.unsure.delete(key);
     try {
-      // Ref-only reads avoid scanning the worktree or waking its index watch.
-      // Two reads: a folder name may itself contain a newline.
-      const [r, common] = await Promise.all([
-        exec("git", ["rev-parse", "--path-format=absolute", "--show-toplevel"], { cwd, on }),
-        exec("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd, on }),
-      ]);
-      if (r.code !== 0 || common.code !== 0) {
-        // Only git's own "no" is remembered as no repo; anything else is asked again.
-        if (!/not a git repository/i.test(r.code !== 0 ? r.stderr : common.stderr)) this.unsure.add(key);
-        this.git[key] = null;
-        return;
-      }
-      // The repo's own .git folder names it; a worktree's top differs from it.
-      const top = r.stdout.replace(/\n$/, ""), repo = common.stdout.replace(/\n$/, "");
-      const [branch, counts] = await Promise.all([
-        exec("git", ["symbolic-ref", "-q", "HEAD"], { cwd, on }),
+      // Ref-only reads avoid scanning the worktree or waking its index watch. Two git
+      // runs: where it is and its branch in one, ahead/behind in the other.
+      const [where, counts] = await Promise.all([
+        exec("git", ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir", "--symbolic-full-name", "HEAD"], { cwd, on }),
         exec("git", ["rev-list", "--left-right", "--count", "HEAD...@{upstream}"], { cwd, on }),
       ]);
+      if (where.code !== 0 && /not a git repository/i.test(where.stderr)) { this.git[key] = null; return; }
+      let lines = where.stdout.replace(/\n$/, "").split("\n");
+      let branchRef = lines[2];
+      // A repo with no commit yet has no HEAD to name, and a folder name may itself
+      // hold a newline: ask the slower way, one thing per run.
+      if (where.code !== 0 || lines.length !== 3) {
+        const [r, common, branch] = await Promise.all([
+          exec("git", ["rev-parse", "--path-format=absolute", "--show-toplevel"], { cwd, on }),
+          exec("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd, on }),
+          exec("git", ["symbolic-ref", "-q", "HEAD"], { cwd, on }),
+        ]);
+        if (r.code !== 0 || common.code !== 0) {
+          // Only git's own "no" is remembered as no repo. Anything else (a machine
+          // slow to answer) keeps what the row showed and is asked again.
+          if (/not a git repository/i.test(r.code !== 0 ? r.stderr : common.stderr)) this.git[key] = null;
+          else { this.unsure.add(key); this.git[key] ??= null; }
+          return;
+        }
+        lines = [r.stdout.replace(/\n$/, ""), common.stdout.replace(/\n$/, "")];
+        branchRef = branch.code === 0 ? branch.stdout.trim() : "HEAD";
+      }
+      // The repo's own .git folder names it; a worktree's top differs from it.
+      const [top, repo] = lines;
       const name = repo.endsWith("/.git") ? base(repo.slice(0, -5)) : base(repo).replace(/\.git$/, "");
       const [ahead, behind] = counts.code === 0 ? counts.stdout.trim().split(/\s+/).map(Number) : [0, 0];
-      const info = { name, branch: branch.code === 0 ? branch.stdout.trim().replace(/^refs\/heads\//, "") : "(detached)", ahead, behind, repo: JSON.stringify([on, repo]), top, linked: repo !== `${top}/.git` };
+      const info = { name, branch: branchRef.startsWith("refs/heads/") ? branchRef.slice(11) : "(detached)", ahead, behind, repo: JSON.stringify([on, repo]), top, linked: repo !== `${top}/.git` };
       this.git[key] = info;
       if (!on) this.watch(repo, cx);
     } catch {
@@ -491,13 +598,20 @@ export default class Spaces extends View {
 
   watch(repo, cx) {
     if (this.watching.has(repo)) return;
-    this.watching.add(repo);
+    this.watching.set(repo, null);
     cx.spawn(async (cx) => {
+      const mine = JSON.stringify([null, repo]);
       try {
         while (this.watching.has(repo)) {
-          await watchFolder(repo);
-          const mine = JSON.stringify([null, repo]);
-          if (this.watching.has(repo)) this.refreshGit(Object.keys(this.git).filter((k) => this.git[k]?.repo === mine), cx);
+          const pending = watchFolder(repo);
+          this.watching.set(repo, pending);
+          const paths = await pending;
+          if (!this.watching.has(repo)) break;
+          // Its index changes on every `git status` an agent runs; only HEAD and refs
+          // can move what a row shows (a batch naming the folder itself: anything).
+          if (paths.includes(repo) || paths.some((p) => REF_CHANGE.test(p.slice(repo.length)))) {
+            this.refreshGit(Object.keys(this.git).filter((k) => this.git[k]?.repo === mine), cx);
+          }
         }
       } catch { this.watching.delete(repo); }
     });
@@ -650,13 +764,21 @@ export default class Spaces extends View {
       const edge = !connected ? t.border : here ? tint + "c0" : tint + "50";
       const plain = (kids) => [v_flex().id(`machine-card-${m ?? "local"}`).flex_none().mt(8).p(4).gap(1)
         .rounded(10).border_1().border_color(edge).bg(connected ? tint + "0a" : t.foreground + "05").children(kids)];
-      // The shown space's machine gets a rainbow edge instead: a wide hue strip slides
-      // back and forth natively (`loop`, no timer) behind an opaque inner card, and the
-      // 1.5px gap between them is the border.
+      // The shown space's machine gets a rainbow edge instead: a wide hue strip behind an
+      // opaque inner card, and the 1.5px gap between them is the border. It slides back
+      // and forth while the window is in front: natively every frame ("smooth"), or a
+      // step at a time (see STEP_MS); still otherwise, and when switched off.
+      const strip = () => {
+        const r = this.rainbow, img = image(`${MOD}/icons/rainbow.png`).absolute().top(0).w(1200).h(1400);
+        this.rainbowShown = true;
+        if (!r.on) return img.left(-SWEEP / 2);
+        this.stepDrawn = this.rainbowStep();
+        if (!this.active || r.motion === "step") return img.left(this.rainbowAt());
+        return img.left(-SWEEP).loop("left", { from: -SWEEP, to: 0, period: r.seconds * 1000, easing: "linear" });
+      };
       const rainbow = (kids) => [div().id(`machine-card-${m ?? "local"}`).relative().flex_none().mt(8).p(1.5)
         .rounded(10).overflow_hidden()
-        .child(image(`${MOD}/icons/rainbow.png`).absolute().top(0).left(-600).w(1200).h(1400)
-          .loop("left", { from: -600, to: 0, period: 16000, easing: "linear" }))
+        .child(strip())
         .child(v_flex().relative().rounded(8.5).bg(t.chrome).child(v_flex().p(2.5).gap(1).rounded(8.5).bg(tint + "0a").children(kids)))
         // The clip is square, so each corner is painted over in the sidebar's color.
         .children(["tl", "tr", "bl", "br"].map((c) => svg(`${MOD}/icons/corner-${c}.svg`).absolute().size(10)
@@ -862,15 +984,24 @@ export default class Spaces extends View {
   }
 
   // Session names of this computer's agents from `statusDir`; true when one changed.
-  async readNames() {
-    const next = {};
+  // `changed`: the file names a change named, null for all. An agent not read before is
+  // read whatever changed.
+  async readNames(changed) {
+    const next = {}, live = new Set();
     for (const a of agents()) {
       if (a.address.includes("/")) continue;
+      live.add(a.address);
+      if (changed && this.namesRead.has(a.address) && !changed.has(`${a.address}.json`)) {
+        if (a.address in this.sessionNames) next[a.address] = this.sessionNames[a.address];
+        continue;
+      }
+      this.namesRead.add(a.address);
       try {
         const name = JSON.parse((await readTextFile(`${this.statusDir}/${a.address}.json`)) || "{}").session_name;
         if (typeof name === "string" && name.trim()) next[a.address] = name.trim();
       } catch { /* no file, or one half written: no name */ }
     }
+    for (const t of this.namesRead) if (!live.has(t)) this.namesRead.delete(t);
     const same = JSON.stringify(next) === JSON.stringify(this.sessionNames);
     this.sessionNames = next;
     return !same;
@@ -942,7 +1073,7 @@ export default class Spaces extends View {
     const editing = this.renaming?.id === tab.id;
     return div().id(`tab-label-${tab.id}`).relative().flex_none().h(16).mt(2)
       .child(div().absolute().left(5 + this.ind).top(8).bottom(0).w(9).border_l(2).border_t(2).rounded_tl(6).border_color(c)
-        .when(busy, (el) => el.loop("opacity", { from: 0.5, to: 1, period: 2600 }))
+        .when(busy && this.active, (el) => el.loop("opacity", { from: 0.5, to: 1, period: 2600 }))
         .when(!busy, (el) => el.opacity(0.6)))
       .when(editing, (el) => el.child(div().absolute().left(16).top(-1).h(18).right(8).px(2).rounded(4)
         .border_1().border_color(c + "90").bg(t.chrome)
@@ -985,7 +1116,7 @@ export default class Spaces extends View {
       .when(link === "mid", (el) => el.top(0).bottom(0).border_l(2)
         .child(div().absolute().left(0).top(MID - 1).w(7).h(2).bg(c)))
       .when(link === "through", (el) => el.top(0).bottom(0).border_l(2))
-      .when(busy, (el) => el.loop("opacity", { from: 0.5, to: 1, period: 2600 }))
+      .when(busy && this.active, (el) => el.loop("opacity", { from: 0.5, to: 1, period: 2600 }))
       .when(!busy, (el) => el.opacity(0.6));
     return div().relative().flex_none().child(row).child(rail);
   }
@@ -1086,6 +1217,7 @@ export default class Spaces extends View {
 
   render() {
     const t = theme();
+    this.rainbowShown = false; // set again if a card draws it
     const collapsed = narrow();
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
     const sp = spaces();

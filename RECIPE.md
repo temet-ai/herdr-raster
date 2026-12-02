@@ -73,7 +73,7 @@ The mod fills the `spaces` block of the sidebar (268px wide in `main-raster`) on
   an empty name gives the tab its number back),
   ticks in to 2px short of each agent's icon centre, runs plainly past sub-agent rows and
   ends in a rounded corner at the last agent. At 60% opacity, breathing between 50% and
-  100% every 2.6s while any of them works.
+  100% every 2.6s while any of them works and the window is in front.
 - **Sub-agent rows** under their agent, 24px, 11px: tree lines (1.5px `input`, a rounded
   elbow at each), the 13px program icon, the name in `muted` (`foreground` and a `raised`
   fill while peeked), and a status mark.
@@ -117,8 +117,10 @@ in it is done or needs you, else `·`, in that status's colour.
   machines are skipped. Herdr's `agent.next` / `agent.prev` follow the list's agent order.
   `pane.go` onto the sidebar gives the list the keyboard; ↑/↓ walk it there, and Enter, →
   or Esc go back to the focused pane.
-- **What moves:** the rainbow strip slides there and back every 16s, linear; spinners turn.
-  Nothing else animates.
+- **What moves:** the rainbow strip, there and back, only while the window is in front: by
+  default one step a minute (eight steps a sweep), or smoothly (a sweep every 16s, linear).
+  The palette's Rainbow commands (`raster.rainbow`, `-motion`, `-faster`, `-slower`) switch
+  and tune it, kept in `localStorage` `rainbow`. Spinners turn. Nothing else animates.
 - **Git** is read when a space appears or changes folder, when a command or an agent's turn
   ends in that repo, when a machine's layout is back, when a local repo's git folder
   changes, and otherwise once a minute while the window is in front (not for folded
@@ -146,7 +148,8 @@ in it is done or needs you, else `·`, in that status's colour.
 - `herdr` functions: `spaces machines panes agents terminals focused setAgentOrder run
   nextCommand openOverlay settings exec hc theme shared setShared watchFolder window layout
   appHome home props`. Commands run: `space.select space.move space.new pane.focus pane.go
-  terminal.peek app.settings`. `hc machine ls --json` every 15s; `hc machine rm` and
+  terminal.peek app.settings`. `hc machine ls --json` when `machines()` changes and
+  once a minute while the window is in front; `hc machine rm` and
   `hc machine add` for **Connect**.
 - Shared values: `space.colors` (read and written).
   `localStorage`: `machines.kinds`, `machines.order`, `machines.folded`,

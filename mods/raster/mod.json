@@ -6,5 +6,31 @@
   "cloned_from": {
     "name": "spaces",
     "version": "0.1.15"
-  }
+  },
+  "palette": [
+    {
+      "title": "Rainbow on/off",
+      "command": "raster.rainbow",
+      "group": "Raster",
+      "words": "sidebar machine card edge animation motion"
+    },
+    {
+      "title": "Rainbow smooth/stepped",
+      "command": "raster.rainbow-motion",
+      "group": "Raster",
+      "words": "sidebar edge animation motion step cpu"
+    },
+    {
+      "title": "Rainbow faster",
+      "command": "raster.rainbow-faster",
+      "group": "Raster",
+      "words": "sidebar edge animation speed"
+    },
+    {
+      "title": "Rainbow slower",
+      "command": "raster.rainbow-slower",
+      "group": "Raster",
+      "words": "sidebar edge animation speed"
+    }
+  ]
 }
