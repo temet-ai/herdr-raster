@@ -172,12 +172,6 @@ outside its own folder:
 Nothing reaches the internet. Commands on other machines go through Herdr's own connection
 to them.
 
-## Optional: "NEEDS YOU" from another mod
-
-The "Needs you" pill works on its own, from Herdr's agent states. Separately, if another mod shares `fleet.live` in the form
-`{ "<any>": { "seats": { "<terminal address>": { "needs": true } } } }`, those agents' rows
-say "NEEDS YOU" in place of their time. Without it nothing changes.
-
 ## Licence
 
 MIT (`LICENSE`). Raster started as a copy of the Spaces mod that ships with Herdr (0.1.15);

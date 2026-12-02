@@ -1045,9 +1045,7 @@ export default class Spaces extends View {
         .text_color(quiet ? t.muted : t.foreground)
         .child(folder ? `${folder} · ${what}` : what))
       .child(h_flex().h(18).flex_none().gap(5).items_center()
-        // A fleet seat with an ask for you says so in place of its time.
-        .when(Boolean(this.fleetSeats?.[a.address]?.needs), (el) => el.child(div().font_family(mono()).text_size(10).text_color(t.blocked).child("NEEDS YOU")))
-        .when(Boolean(when) && !this.fleetSeats?.[a.address]?.needs, (el) => el.child(div().font_family(mono()).text_size(10).text_color(t.dim).child(duration(Date.now() - when))))
+        .when(Boolean(when), (el) => el.child(div().font_family(mono()).text_size(10).text_color(t.dim).child(duration(Date.now() - when))))
         .child(statusMark(t, a.status)));
   }
 
@@ -1088,9 +1086,6 @@ export default class Spaces extends View {
 
   render() {
     const t = theme();
-    // Optional: terminals some other mod says need you, in shared `fleet.live`
-    // ({ [any]: { seats: { [terminal address]: { needs: true } } } }); none, nothing shows.
-    this.fleetSeats = Object.assign({}, ...Object.values(shared("fleet.live") ?? {}).map((f) => f.seats ?? {}));
     const collapsed = narrow();
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
     const sp = spaces();

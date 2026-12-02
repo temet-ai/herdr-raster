@@ -148,7 +148,7 @@ in it is done or needs you, else `·`, in that status's colour.
   appHome home props`. Commands run: `space.select space.move space.new pane.focus pane.go
   terminal.peek app.settings`. `hc machine ls --json` every 15s; `hc machine rm` and
   `hc machine add` for **Connect**.
-- Shared values: `space.colors` (read and written), `fleet.live` (read, optional).
+- Shared values: `space.colors` (read and written).
   `localStorage`: `machines.kinds`, `machines.order`, `machines.folded`,
   `machines.reconnecting`, `spaces.folded`, `changed`.
 - Programs: `git rev-parse`, `symbolic-ref`, `rev-list` on the space's machine; one probe
@@ -190,9 +190,6 @@ in it is done or needs you, else `·`, in that status's colour.
 - **Git reads** use refs only (`rev-parse`, `symbolic-ref`, `rev-list`), never `status`,
   so they don't scan the working tree. Only git's own "not a git repository" is remembered
   as no repo; any other failure is asked again.
-- **Optional:** if another mod shares `fleet.live` as `{ [any]: { seats: { [terminal
-  address]: { needs: true } } } }`, those agent rows say "NEEDS YOU" (monospace 10px
-  `blocked`) in place of their time. Without it nothing shows.
 
 ## Done when
 

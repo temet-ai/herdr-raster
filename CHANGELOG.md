@@ -17,6 +17,11 @@ Sections use these headings, leaving out any with nothing in them: **New**,
   new `statusDir` setting at a folder of its status-line JSON and Raster shows the
   session's `session_name` instead.
 
+### Changed
+
+- **Rows no longer read a "NEEDS YOU" from `fleet.live`.** The mod that shared it is
+  gone; the "Needs you" pill, from Herdr's own agent states, is unchanged.
+
 ### Fixed
 
 - **Machine cards no longer get stuck mid-drag.** A press on a card's header became a
