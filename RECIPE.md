@@ -147,8 +147,9 @@ in it is done or needs you, else `·`, in that status's colour.
   computer (default `projects code src dev Developer git repos work Documents/github.com`,
   relative to home); `kinds`, `{ "<machine>" | "local": "<kind>" | { kind, host } }`, sets
   a machine's kind (and this computer's shown name) instead of detecting it; `statusDir`,
-  a folder of Claude Code status-line JSON (`<terminal>.json`, local terminals only,
-  watched), whose `session_name` labels an agent whose title is only its program's name.
+  a folder of status-line JSON (`<terminal>.json`, local terminals only,
+  watched), whose `session_name` labels an agent whose title is only its program's or
+  command's name.
 - Shipped mods: art from `workspace-chrome` (`plus`, `chevron-down`, `chevron-right`,
   `spinner`, `branch`, `server`, `monitor` SVGs); `menu` for the right-click popup
   (`openOverlay({mod: "menu", kind: "popup", width: 200, height: 260, props: {tab:

@@ -35,6 +35,10 @@ Sections use these headings, leaving out any with nothing in them: **New**,
 
 ### Fixed
 
+- **Agents launched by command or alias don't stick on the command name.** When a
+  terminal's title was still the running command or launcher (such as `ag` or `agy`
+  for Antigravity), Raster showed that instead of the session's `session_name` or
+  program name.
 - **A sub-agent with its own pane shows once.** It had a row under its parent and
   another of its own. It now sits only under its parent (unless pinned), with its own
   status, done included, and clicking it goes to its pane.

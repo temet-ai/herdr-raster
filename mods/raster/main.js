@@ -89,6 +89,21 @@ const clean = (s) => (s ?? "").replace(/^(?:\[ [!.] \] |[✋⏳]\uFE0F?(?=\s)|(?
 // A title that is a path, tested with only its status glyph gone (clean() would strip
 // the path's own leading ~ or /).
 const isPath = (s) => /^[~/]|^[A-Za-z]:\\/.test((s ?? "").replace(/^[^\p{L}\p{N}~/]+/u, ""));
+// A live terminal title worth showing over the program's name or a saved session name:
+// ignores paths, user@host prompts, the program's own name/key, and bare command or
+// launcher names (such as `agy` or `ag` for Antigravity).
+function tellingTitle(raw, program, term) {
+  const live = clean(raw);
+  if (!live || live === (program?.name ?? "") || isPath(raw) || live.includes("@")) return null;
+  const low = live.toLowerCase();
+  if (low === program?.key) return null;
+  const fg = term?.foreground;
+  const cmd = fg?.name?.toLowerCase();
+  const argv0 = fg?.argv?.[0] ? base(fg.argv[0]).toLowerCase() : "";
+  if (low === cmd || low === argv0) return null;
+  if (program?.key === "antigravity" && (low === "ag" || low === "agy")) return null;
+  return live;
+}
 // A space's tile: the emoji its name starts with (flags and skin tones whole), else its
 // first letter. Herdr's spaces mod's own.
 const EMOJI = /^(?:[#*0-9]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|(?:\p{Emoji_Presentation}|(?=[\u{1F000}-\u{1FFFF}])\p{Extended_Pictographic}|\p{Extended_Pictographic}(?=\uFE0F)|\p{Emoji_Modifier_Base}(?=\p{Emoji_Modifier}))\uFE0F?[\p{Emoji_Modifier}\u{E0020}-\u{E007F}]*(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)(?![\p{Grapheme_Extend}\p{Emoji_Modifier}\u200D])/u;
@@ -1072,11 +1087,10 @@ export default class Spaces extends View {
     const tab = (w.tabs ?? []).find((x) => x.id === a.tab);
     const p = this.paneByTerminal.get(a.address);
     const prog = a.program?.name ?? "";
-    const live = clean(p?.title ?? a.title);
-    const telling = live && live !== prog && !isPath(p?.title ?? a.title) && !live.includes("@") && live.toLowerCase() !== a.program?.key;
+    const live = tellingTitle(p?.title ?? a.title, a.program, this.termByAddr?.get(a.address));
     const alone = (this.bySpace.get(w.id) ?? []).filter((x) => x.tab === a.tab).length < 2;
     // Tab-mates have the tab's name over them already, so they never repeat it.
-    const what = tab?.named && alone ? tab.name : telling ? live : this.sessionNames[a.address] || prog || a.title || a.address;
+    const what = tab?.named && alone ? tab.name : live || this.sessionNames[a.address] || prog || a.title || a.address;
     return { what, folder: this.elsewhere(p?.cwd, w), cwd: p?.cwd ?? "" };
   }
 
@@ -1189,8 +1203,7 @@ export default class Spaces extends View {
   shellRow(p, w, t, last) {
     const pic = icon(p.program, 14, t.muted);
     const prog = p.program?.name ?? "";
-    const live = clean(p.title);
-    const telling = live && live !== prog && !isPath(p.title) && !live.includes("@") && live.toLowerCase() !== p.program?.key;
+    const live = tellingTitle(p.title, p.program, this.termByAddr?.get(p.terminal));
     const folder = this.elsewhere(p.cwd, w);
     return h_flex()
       .id(`term-${p.pane}`)
@@ -1204,8 +1217,8 @@ export default class Spaces extends View {
       // Somewhere else than its space, the folder is the news: it leads, the program follows.
       .child(h_flex().flex_1().min_w(0).gap(6).items_center()
         .child(div().flex_1().min_w(0).truncate().text_color(p.focused ? t.foreground : t.muted)
-          .child(folder ?? (telling ? live : prog || "terminal")))
-        .when(Boolean(folder), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(telling ? live : prog))));
+          .child(folder ?? (live || prog || "terminal")))
+        .when(Boolean(folder), (el) => el.child(div().flex_none().text_size(11).text_color(t.dim).child(live || prog))));
   }
 
   agentRow(a, w, t, last) {
@@ -1291,6 +1304,7 @@ export default class Spaces extends View {
     this.track(list, Date.now());
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     this.all = terminals();
+    this.termByAddr = new Map(this.all.map((t) => [t.address, t]));
     this.shownAgent = focused()?.agent;
     this.ps = panes();
     this.paneByTerminal = new Map(this.ps.filter((p) => p.terminal).map((p) => [p.terminal, p]));
