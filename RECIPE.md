@@ -57,7 +57,9 @@ The mod fills the `spaces` block of the sidebar (268px wide in `main-raster`) on
   - The space's colour is one of six, `ansi6 ansi3 ansi4 ansi5 ansi2 ansi1`, drawn as
     `#22a99a #e3814f #5b8def #8b7cf6 #3fae6a #d9649a`; a new space gets the least used.
   - A worktree's space sits under its checkout's heading, its tile replaced by a 13px
-    `dim` branch icon, 22px further in.
+    `dim` branch icon, 22px further in. With no space in the main checkout on that
+    machine, its repo still gets a heading (logo or letter, name, a dim rule; nothing to
+    click) and every worktree space of that repo goes under it.
   - Several spaces in one checkout are one project: one heading, all their terminals under
     it.
 - **Agent rows**, at least 24px, 3px vertical padding, 16px in, 9px gaps, 11.5px: the
@@ -185,7 +187,7 @@ in it is done or needs you, else `·`, in that status's colour.
   in `mods/raster/projects/<repo>.png` under Herdr's home; a PNG put there by hand wins.
   SVGs are rasterised at density 384. A space on another machine uses the logo of the
   clone of the same repo on this computer, matched by folder name, then by `origin`'s repo
-  name. Worktrees don't look for their own.
+  name. A worktree uses its repo's logo, looked for in the main checkout.
 - **The clone search** skips any path containing `/.claude/` and times out after 30s.
 - **Space order** is written back to Herdr with `space.move` so the list, Herdr's own order
   and `agent.next` agree. A move can lose a sync race with another machine: wait 1s and for

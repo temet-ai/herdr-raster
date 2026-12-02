@@ -344,7 +344,7 @@ export default class Spaces extends View {
     const due = this.due(now, sp, panes());
     if (due.size) this.refreshGit(due, cx);
     if (sp.some((s) => !this.shown.has(s.id)) || this.orderingDue(now)) cx.notify();
-    for (const g of Object.values(this.git)) if (g && !g.linked && !(g.name in this.projectIcons)) this.findIcon(g, cx);
+    for (const g of Object.values(this.git)) if (g && !(g.name in this.projectIcons)) this.findIcon(g, cx);
   }
 
   // A repo's icon: the one kept here, else found in the repo (or this machine's clone
@@ -639,6 +639,17 @@ export default class Spaces extends View {
     const placed = new Set(); // repos whose spaces are listed (after the first of its spaces)
     for (const r of list) {
       if (nested(r) || (r.g && !r.g.linked && placed.has(r.g.repo))) continue;
+      // Worktrees whose main checkout has no space here go under a heading for their
+      // repo (`lead`), all of that repo's together, rather than each standing alone
+      // under its folder's name.
+      if (r.g?.linked) {
+        if (placed.has(r.g.repo)) continue;
+        placed.add(r.g.repo);
+        const kids = list.filter((k) => k.g?.linked && k.g.repo === r.g.repo);
+        const on = kids.some((k) => k.w.active);
+        kids.forEach((k, n) => out.push({ ...k, tree: n === kids.length - 1 ? "└─" : "├─", lead: n === 0 ? { g: r.g, on } : null }));
+        continue;
+      }
       // Other spaces in the same checkout are the same project: their terminals go
       // under this space's heading (`head`), with no heading of their own.
       const same = r.g && !r.g.linked ? list.filter((k) => k !== r && k.g && !k.g.linked && k.g.repo === r.g.repo) : [];
@@ -699,7 +710,7 @@ export default class Spaces extends View {
     // `end`: the card's last space, whose last row fills to the card's bottom when selected.
     const draw = (r, end) => (collapsed ? [this.compact(r, t)]
       : r.head ? (this.foldedSpaces.has(r.head.id) ? [] : this.agentRows(r.w, t, end))
-      : [this.row(r, t), ...this.agentRows(r.w, t, end && !r.members?.length, r.tree ? 22 : 0)]);
+      : [...(r.lead ? [this.repoHeading(r.lead, r.w, t)] : []), this.row(r, t), ...this.agentRows(r.w, t, end && !r.members?.length, r.tree ? 22 : 0)]);
     const remote = [...new Set([...rows.map(r => r.w.machine).filter(Boolean), ...this.machines.map(m => m.name), ...Object.keys(this.reconnecting)])].sort();
     const loading = m => {
       const layout = machines().find(k => k.name === m)?.layout;
@@ -933,6 +944,19 @@ export default class Spaces extends View {
             .when(on && !fold, (el) => el.child(div().relative().w(0).h(1.5)
               .child(div().absolute().top(0).left(-6).w(14 + CARD_PAD).h(1.5).bg(fill)))))),
       );
+  }
+
+  // The heading of a repo whose main checkout has no space here, over its worktrees:
+  // its logo (else its letter on the first worktree's color), its name and a rule.
+  repoHeading({ g, on }, w, t) {
+    const fill = spaceFill(w, t), icon = this.projectIcons[g.name];
+    return h_flex().id(`repo-${w.id}`).px(8).mt(5).pt(3).h(22).flex_none().items_start()
+      .child(icon ? div().size(18).flex_none().rounded(4).overflow_hidden().child(image(icon).size(18))
+        : h_flex().size(18).flex_none().rounded(4).bg(fill).items_center().justify_center().text_size(10.5).font_bold()
+          .text_color("#ffffff").child([...g.name][0]?.toUpperCase() ?? "?"))
+      .child(div().ml(7).mr(8).flex_none().max_w(150).truncate().font_family(mono()).text_size(11).font_semibold()
+        .text_color(on ? t.foreground : t.muted).child(g.name.toUpperCase()))
+      .child(h_flex().flex_1().min_w(12).h(18).items_center().child(div().flex_1().h(1.5).bg(fill + "73")));
   }
 
   // The chevron that folds a space's agents. Folded, it says how many and shows

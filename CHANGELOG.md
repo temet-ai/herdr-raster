@@ -35,6 +35,10 @@ Sections use these headings, leaving out any with nothing in them: **New**,
 
 ### Fixed
 
+- **A worktree sits under its project even when the main checkout has no space.** A
+  space in a worktree was titled after the worktree's folder ("ISSUE-19") whenever no
+  space was open in the repo's main checkout on that machine. It now goes under a
+  heading with the repo's name and logo, like worktrees whose main checkout is open.
 - **A slow answer from another machine no longer drops a space's repo grouping.** Its
   logo and worktree grouping stay until git answers, instead of vanishing and coming back.
 - **A damaged saved value no longer takes the sidebar down.** It starts from defaults.
