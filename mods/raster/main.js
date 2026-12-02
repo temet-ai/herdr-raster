@@ -7,7 +7,7 @@
 // https://github.com/temet-ai/herdr-raster
 
 import { View, div, svg, image } from "gpui-kit";
-import { v_flex, h_flex, InputState, Input } from "gpui-base";
+import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
 import { spaces, machines, panes, agents, terminals, focused, setAgentOrder, run, nextCommand, openOverlay, settings, exec, hc, theme, shared, setShared, watchFolder, readTextFile, window, layout, appHome, home, props, notify } from "herdr";
 
 // Project icons: a repo's own logo in place of its letter. Kept as a 64px PNG in
@@ -75,12 +75,24 @@ const machineMark = (m, info, size) => svg(info.icon ? `${MOD}/icons/${info.icon
 
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 // A sub-agent without a pane isn't in agents(): its raw word, error counting as
-// blocked. Never done: its parent's done is the news.
+// blocked. Never done: its parent's done is the news. A kept sub-agent (one with a
+// pane) is in agents() too, and keeps its own status, done included.
 const kidStatus = (k, listed) => {
-  const s = listed.get(k.address) ?? k.status;
+  if (listed.has(k.address)) return listed.get(k.address);
+  const s = k.status;
   return s === "error" ? "blocked" : s === "done" ? "idle" : s;
 };
-const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}]+/u, "").trim();
+// Drops what an agent puts before its title: a status glyph or spinner and the separator
+// after it ("✦  Working"), and Codex's "[ ! ] " mark. Stops at an opening bracket or
+// quote ("[web] login" keeps it) and at an emoji, except known status marks (Herdr's own).
+const clean = (s) => (s ?? "").replace(/^(?:\[ [!.] \] |[✋⏳]\uFE0F?(?=\s)|(?!(?:\p{Emoji}\uFE0F|[#*]\u20E3))[^\p{L}\p{N}\p{Ps}\p{Pi}\p{Emoji_Presentation}])+/u, "").trim();
+// A title that is a path, tested with only its status glyph gone (clean() would strip
+// the path's own leading ~ or /).
+const isPath = (s) => /^[~/]|^[A-Za-z]:\\/.test((s ?? "").replace(/^[^\p{L}\p{N}~/]+/u, ""));
+// A space's tile: the emoji its name starts with (flags and skin tones whole), else its
+// first letter. Herdr's spaces mod's own.
+const EMOJI = /^(?:[#*0-9]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|(?:\p{Emoji_Presentation}|(?=[\u{1F000}-\u{1FFFF}])\p{Extended_Pictographic}|\p{Extended_Pictographic}(?=\uFE0F)|\p{Emoji_Modifier_Base}(?=\p{Emoji_Modifier}))\uFE0F?[\p{Emoji_Modifier}\u{E0020}-\u{E007F}]*(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)(?![\p{Grapheme_Extend}\p{Emoji_Modifier}\u200D])/u;
+const avatar = (name) => EMOJI.exec(name)?.[0] ?? ([...name][0]?.toUpperCase() ?? "?");
 
 function duration(ms) {
   const m = Math.floor(ms / 60000);
@@ -95,8 +107,13 @@ function icon(p, size, color) {
   return p.tint ? svg(p.icon).size(size).flex_none().text_color(color) : image(p.icon).w(size).h(size).flex_none();
 }
 
-function statusMark(t, status) {
-  if (status === "working") return svg("mods/workspace-chrome/spinner.svg").size(12).mx(1).flex_none().text_color(t.working).spin(900);
+// `still`: the window isn't in front, so a spinner holds still (each frame of one
+// redraws the whole window).
+function statusMark(t, status, still = false) {
+  if (status === "working") {
+    const mark = svg("mods/workspace-chrome/spinner.svg").size(12).mx(1).flex_none().text_color(t.working);
+    return still ? mark : mark.spin(900);
+  }
   if (status === "blocked") return div().flex_none().px(6).h(18).rounded(5).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).flex().items_center().child("Needs you");
   if (status === "idle") return div().size(7).mx(3).flex_none().rounded(4).border(1.5).border_color(t.idle ?? t.dim);
   return div().size(7).mx(3).flex_none().rounded(4).bg(status === "done" ? t.done : t.dim + "00");
@@ -252,6 +269,8 @@ export default class Spaces extends View {
     // Alt Left from the leftmost pane gives the list the keyboard ("focus", see
     // mod.json); Up/Down then walk it, Enter, Right or Escape go back to the pane.
     this.handle = cx.focus_handle();
+    // Keeps the card with the row the keys move to in view.
+    this.scroll = ScrollHandle.new();
     // raster.next / .prev (Alt Down / Up): one step down or up the list.
     cx.spawn(async (cx) => {
       for (;;) {
@@ -291,6 +310,10 @@ export default class Spaces extends View {
     const next = list[(i + by + list.length) % list.length];
     if (next.pane) run("pane.focus", { pane: next.pane });
     else run("space.select", { id: next.space });
+    // Wide, with machine cards, the list's children are the cards: bring that one in.
+    const remote = this.rows.some((r) => r.w.machine) || this.machines.length;
+    const card = this.machineNames?.indexOf(spaces().find((s) => s.id === next.space)?.machine ?? null) ?? -1;
+    if (remote && !this.collapsed && card !== -1) this.scroll.scroll_to_item(card);
   }
 
   // The palette's Rainbow commands: on/off, smooth/stepped, faster/slower. Kept here.
@@ -706,7 +729,15 @@ export default class Spaces extends View {
     const rows = this.ordered();
     this.rows = rows;
     this.collapsed = collapsed;
-    setAgentOrder(rows.flatMap((r) => (this.bySpace.get(r.w.id) ?? []).map((a) => a.address)));
+    // agent.next/.prev/.select (Alt+Shift+1…9) go in the order drawn: machine cards as
+    // ordered, folded machines and spaces skipped. Told only when it changes.
+    const rank = new Map(this.sortMachines([null, ...new Set(rows.map((r) => r.w.machine).filter(Boolean))]).map((m, i) => [m, i]));
+    const at = (r) => rank.get(r.w.machine ?? null) ?? 1e6;
+    const agentOrder = [...rows].sort((a, b) => at(a) - at(b))
+      .filter((r) => !this.folded.has(r.w.machine ?? null) && !this.foldedSpaces.has(r.head?.id ?? r.w.id))
+      .flatMap((r) => (this.bySpace.get(r.w.id) ?? []).map((a) => a.address));
+    const orderKey = agentOrder.join(",");
+    if (orderKey !== this.agentOrderKey) { this.agentOrderKey = orderKey; setAgentOrder(agentOrder); }
     // `end`: the card's last space, whose last row fills to the card's bottom when selected.
     const draw = (r, end) => (collapsed ? [this.compact(r, t)]
       : r.head ? (this.foldedSpaces.has(r.head.id) ? [] : this.agentRows(r.w, t, end))
@@ -926,7 +957,7 @@ export default class Spaces extends View {
             .child(svg("mods/workspace-chrome/branch.svg").size(13).text_color(t.dim))))
           .when(!tree && Boolean(this.projectIcons[g?.name]), el => el.child(div().size(18).flex_none().rounded(4).overflow_hidden()
             .child(image(this.projectIcons[g.name]).size(18))))
-          .when(!tree && !this.projectIcons[g?.name], el => el.child(h_flex().size(18).flex_none().rounded(4).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child([...w.name][0]?.toUpperCase() ?? "?")))
+          .when(!tree && !this.projectIcons[g?.name], el => el.child(h_flex().size(18).flex_none().rounded(4).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(avatar(w.name))))
           .child(div().ml(7).mr(8).flex_none().max_w(150).truncate().font_family(mono()).text_size(11).font_semibold()
             .text_color(on ? t.foreground : t.muted).child(w.name.toUpperCase()))
           // The shown space's line carries on past the row's padding into the frame.
@@ -953,7 +984,7 @@ export default class Spaces extends View {
     return h_flex().id(`repo-${w.id}`).px(8).mt(5).pt(3).h(22).flex_none().items_start()
       .child(icon ? div().size(18).flex_none().rounded(4).overflow_hidden().child(image(icon).size(18))
         : h_flex().size(18).flex_none().rounded(4).bg(fill).items_center().justify_center().text_size(10.5).font_bold()
-          .text_color("#ffffff").child([...g.name][0]?.toUpperCase() ?? "?"))
+          .text_color("#ffffff").child(avatar(g.name)))
       .child(div().ml(7).mr(8).flex_none().max_w(150).truncate().font_family(mono()).text_size(11).font_semibold()
         .text_color(on ? t.foreground : t.muted).child(g.name.toUpperCase()))
       .child(h_flex().flex_1().min_w(12).h(18).items_center().child(div().flex_1().h(1.5).bg(fill + "73")));
@@ -976,7 +1007,7 @@ export default class Spaces extends View {
         localStorage.setItem("spaces.folded", JSON.stringify([...this.foldedSpaces]));
         cx.notify();
       })
-      .when(!open && w.status && w.status !== "idle", (el) => el.child(statusMark(t, w.status === "blocked" ? "done" : w.status)
+      .when(!open && w.status && w.status !== "idle", (el) => el.child(statusMark(t, w.status === "blocked" ? "done" : w.status, !this.active)
         .when(w.status === "blocked", (m) => m.bg(t.blocked))))
       .when(!open, (el) => el.child(String(list.length)))
       .child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none());
@@ -1042,7 +1073,7 @@ export default class Spaces extends View {
     const p = this.paneByTerminal.get(a.address);
     const prog = a.program?.name ?? "";
     const live = clean(p?.title ?? a.title);
-    const telling = live && live !== prog && !/^[~/]|^[A-Za-z]:\\/.test(live) && !live.includes("@") && live.toLowerCase() !== a.program?.key;
+    const telling = live && live !== prog && !isPath(p?.title ?? a.title) && !live.includes("@") && live.toLowerCase() !== a.program?.key;
     const alone = (this.bySpace.get(w.id) ?? []).filter((x) => x.tab === a.tab).length < 2;
     // Tab-mates have the tab's name over them already, so they never repeat it.
     const what = tab?.named && alone ? tab.name : telling ? live : this.sessionNames[a.address] || prog || a.title || a.address;
@@ -1159,7 +1190,7 @@ export default class Spaces extends View {
     const pic = icon(p.program, 14, t.muted);
     const prog = p.program?.name ?? "";
     const live = clean(p.title);
-    const telling = live && live !== prog && !/^[~/]|^[A-Za-z]:\\/.test(live) && !live.includes("@") && live.toLowerCase() !== p.program?.key;
+    const telling = live && live !== prog && !isPath(p.title) && !live.includes("@") && live.toLowerCase() !== p.program?.key;
     const folder = this.elsewhere(p.cwd, w);
     return h_flex()
       .id(`term-${p.pane}`)
@@ -1201,7 +1232,7 @@ export default class Spaces extends View {
         .child(folder ? `${folder} · ${what}` : what))
       .child(h_flex().h(18).flex_none().gap(5).items_center()
         .when(Boolean(when), (el) => el.child(div().font_family(mono()).text_size(10).text_color(t.dim).child(duration(Date.now() - when))))
-        .child(statusMark(t, a.status)));
+        .child(statusMark(t, a.status, !this.active)));
   }
 
   subRow(s, t) {
@@ -1214,13 +1245,13 @@ export default class Spaces extends View {
       .when(on, (el) => el.bg(t.raised))
       .hover((x) => x.bg(t.hover))
       .cursor_pointer()
-      .on_click(() => run("terminal.peek", { terminal: k.address }))
+      .on_click(() => (this.listed.has(k.address) ? run("pane.focus", { terminal: k.address }) : run("terminal.peek", { terminal: k.address })))
       .children(s.lines.map((l) => div().self_start().mt(-4).w(9).h(16).mr(4).flex_none()
         .when(Boolean(l), (el) => el.border_l(1.5).border_color(t.input))
         .when(l === "└" || l === "├", (el) => el.border_b(1.5).rounded_bl(6))))
       .when(Boolean(pic), (el) => el.child(div().mr(7).child(pic)))
       .child(div().flex_1().min_w(0).truncate().text_color(on ? t.foreground : t.muted).child(k.name || k.template || k.program?.name || k.address))
-      .child(statusMark(t, kidStatus(k, this.listed)));
+      .child(statusMark(t, kidStatus(k, this.listed), !this.active));
   }
 
   compact({ w, i }, t) {
@@ -1264,7 +1295,11 @@ export default class Spaces extends View {
     this.ps = panes();
     this.paneByTerminal = new Map(this.ps.filter((p) => p.terminal).map((p) => [p.terminal, p]));
     this.bySpace = new Map();
+    // A kept sub-agent (one with a pane) is in agents() too: where its parent's tree
+    // shows it, it gets no row of its own, unless it's pinned.
+    const nested = new Set(collapsed ? [] : list.flatMap((a) => this.tree(a.address).map((s) => s.t.address)));
     for (const a of list) {
+      if (nested.has(a.address) && !a.pinned) continue;
       if (!this.bySpace.has(a.space)) this.bySpace.set(a.space, []);
       this.bySpace.get(a.space).push(a);
     }
@@ -1280,9 +1315,11 @@ export default class Spaces extends View {
     }
     return v_flex().id("raster").track_focus(this.handle).on_key_down((e, cx) => this.key(e, cx))
       .size_full().min_h(0).bg(t.chrome).text_size(13)
-      // A release outside the sidebar never reaches it, so leaving the sidebar or
-      // pressing outside it ends any drag rather than leaving one stuck.
-      .on_hover((hovered, cx) => { if (!hovered) this.endDrags(cx); })
+      // A drag carries on when the pointer leaves the sidebar and comes back; a release
+      // out there (seen window-wide) or a press outside ends it rather than leaving one
+      // stuck. Releases inside stay with the rows and cards.
+      .on_hover((hovered) => { this.outside = !hovered; })
+      .on_window_mouse_up("left", (_e, cx) => { if (this.outside) this.endDrags(cx); })
       .on_mouse_down_out((_e, cx) => this.endDrags(cx))
       .when(this.handle.is_focused(), (el) => el.border_r_2().border_color(t.accent))
       .child(h_flex().h(31).pl(16).pr(10).items_center().justify_between().text_size(11.5).text_color(t.dim)
@@ -1290,7 +1327,7 @@ export default class Spaces extends View {
         .when(!collapsed, el => el.child("Spaces"))
         .child(div().id("space-new").size(26).flex_none().flex().items_center().justify_center().rounded(6).hover(s => s.bg(t.hover).text_color(t.foreground))
           .on_click(() => run("space.new")).child(svg("mods/workspace-chrome/plus.svg").size(14))))
-      .child(v_flex().flex_1().min_h(0).px(collapsed ? 0 : 8).pb(14).overflow_y_scrollbar().mode("always")
+      .child(v_flex().flex_1().min_h(0).px(collapsed ? 0 : 8).pb(14).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
         .on_mouse_up("left", (_e, cx) => this.endDrags(cx))
         .children(this.grouped(t, collapsed)));
   }
