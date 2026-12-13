@@ -57,24 +57,24 @@ check how long it's been waiting and click its row to focus the pane.
 
 ## Install
 
-Start the [Herdr desktop app](https://herdr.dev) first. The current source was
-checked on Herdr 0.1.21. Read [what Raster runs on your machines](#what-it-runs-on-your-machines)
-before installing. Use the source checkout for automatic issue names on shared tabs.
+Start the [Herdr desktop app](https://herdr.dev) first. Raster 0.3.0 was checked on
+Herdr 0.1.21. Read [what Raster runs on your machines](#what-it-runs-on-your-machines)
+before installing.
+
+Download [`raster-0.3.0.zip`](https://github.com/temet-ai/herdr-raster/releases/download/v0.3.0/raster-0.3.0.zip)
+and unzip it, or clone the repo with `git clone https://github.com/temet-ai/herdr-raster.git`.
+Run these commands from the extracted folder or the clone.
 
 ```sh
-git clone https://github.com/temet-ai/herdr-raster.git
-cd herdr-raster
 cp -r mods/raster ~/.config/herdr-app/mods/
 cp layouts/main-raster.json ~/.config/herdr-app/layouts/
 herdr-app check ~/.config/herdr-app/mods/raster
 herdr-app do layout.switch '{"name":"main-raster"}'
 ```
 
-For a [tagged release](https://github.com/temet-ai/herdr-raster/releases/latest),
-unzip `raster-<version>.zip` and start at the first `cp` command in the extracted
-folder. To upgrade, copy the new `mods/raster` over the old one the same way. Your
+To upgrade, copy the new `mods/raster` over the old one the same way. Your
 project logos are kept. What changed in each release is in [CHANGELOG.md](CHANGELOG.md),
-and how releases are made in [docs/RELEASING.md](docs/RELEASING.md).
+and how releases are made in [docs/RELEASING.md](https://github.com/temet-ai/herdr-raster/blob/main/docs/RELEASING.md).
 
 `herdr-app check` should end with `check passed`. After the switch, the sidebar shows the
 "Spaces" header and your spaces as project headings with their agents underneath.

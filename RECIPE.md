@@ -142,7 +142,7 @@ in it is done or needs you, else `·`, in that status's colour.
 
 ## Built from
 
-- `mods/raster/`: `main.js`, `mod.json` (`"focusable": true`, version 0.2.0,
+- `mods/raster/`: `main.js`, `mod.json` (`"focusable": true`, version 0.3.0,
   `cloned_from` Herdr's `spaces` 0.1.15), `icons/`. The agent rows follow Herdr's shipped
   `agents` mod.
 - `layouts/main-raster.json`: Herdr's `main` with its `spaces` and `agents` blocks replaced
