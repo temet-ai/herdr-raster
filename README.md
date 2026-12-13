@@ -1,24 +1,17 @@
 # Herdr Raster
 
-Raster shows which of your coding agents is working, waiting on you or done, on every
-machine, in one sidebar list. It is a mod for the [Herdr](https://herdr.dev) desktop app,
-for Herdr users with more than a couple of agents going at once. Herdr's own sidebar lists
-spaces in one place and agents in another. Raster shows a card per machine, the projects
-on it as headings, and each project's agents and terminals under it, with their state and
-how long they've been in it. On one computer it is the same list without the machine cards.
+Raster is a sidebar mod for the [Herdr](https://herdr.dev) desktop app. If you run
+several coding agents at once, you can see each one under its project and worktree,
+check how long it's been waiting and click its row to focus the pane.
 
 ![Herdr with Raster in the sidebar, using demo data: four machine cards (teapot, biscuit, gnome-garden and marmalade), each with its icon; projects such as MOON-CHEESE and SOCK-ORACLE as headings with their logos and branches; agents under them with a spinner, a "Needs you" pill or a done dot and the time in that state. On the right, the shown space's two agents: Claude Code counting craters, and Codex below it asking whether to accept the mice's treaty, which is the row tinted and marked "Needs you" in the sidebar](preview.png)
 
 ## How it differs from Herdr's sidebar
 
-Herdr's own layout splits the sidebar in two: Spaces on top, Agents underneath. To know
-which project an agent belongs to you look across both lists. Raster was made to put spaces and agents in one list, so you can see
-where you are and move between agent sessions without hunting.
-
 | | Herdr's sidebar | Raster |
 | --- | --- | --- |
 | Spaces and agents | Two lists, each scrolled on its own | One list: each agent and terminal sits under its project |
-| Where you are | The shown space is highlighted | The machine's card has a moving rainbow edge, the project's line runs into it, and the focused agent's row is tinted in the project's colour |
+| Where you are | The shown space is highlighted | The current machine has a rainbow edge. The selected row has a stripe in its space's colour. |
 | Moving between sessions | Alt+↑/↓ go to the previous or next agent in the Agents list, apart from the spaces | Alt+↑/↓ go one agent or terminal at a time, down the list as you see it, across projects and machines, skipping what you've folded; Herdr's next/previous-agent commands follow the same order |
 | Machines | A group of spaces per machine | A card per machine, with an icon and colour for its OS, in the order you drag them into |
 | One project, several spaces | One entry per space | One heading per checkout; a worktree sits under its checkout |
@@ -26,33 +19,37 @@ where you are and move between agent sessions without hunting.
 
 ## What you can do with it
 
-- **See which agent needs you.** Each agent is listed under its project, with its sub-agents
-  under it: a spinner while it works, a "Needs you" pill when it is waiting on you, a dot
-  when it's done, and the time in that state (`<1m`, `14m`, `3h`, `2d`). The states are the
-  ones Herdr reports for each agent. Plain terminals (shells, editors, servers) follow, in
-  a quieter grey.
-- **See every machine as a card.** Each machine added to Herdr (`hc machine add`) gets a
-  card with an icon and colour for what it is: Omarchy, macOS, Raspberry Pi, Windows (WSL),
-  a container, FreeBSD, sixteen Linux distributions, or any other Linux. The card of the
-  machine you're looking at has a rainbow edge that moves a step once a minute (the
-  palette's Rainbow commands switch it off, make it slide smoothly, or change its speed). A machine that is away says
-  why ("unreachable", or "needs a login" with the `hc machine login` command to copy).
+- **See which agent needs you.** Raster uses the state Herdr reports for each agent.
+  A spinner means working, “Needs you” means blocked,
+  a filled dot means done and a ring means idle. Narrow sidebars show `!` for a blocked
+  agent. Each task takes one line. Hover for the full title, folder, tab and time in
+  that state. Sub-agents sit under their parent. Plain terminals follow the agents.
+- **See every machine as a card.** On one computer you see the list without cards.
+  Add a machine through Herdr (`hc machine add --help`) and each gets its own card
+  with an OS icon and a connection indicator. The current machine has a rainbow
+  edge that moves once a minute. Search the command palette for `Rainbow` to
+  change its speed or stop the motion.
 - **Put the cards in your order.** Drag a machine's header onto another card: the top half
   puts it above, the bottom half below. The order is kept.
-- **See projects, not just spaces.** A project heading shows the repo's own logo in place of
-  the space's letter. Two spaces in one checkout share one heading; a worktree's space sits
-  under its checkout's heading. The branch shows when it isn't `main` or `master`, or when
-  there is work to push (green) or pull (red).
-- **Click to get there.** Click a project heading to show its space, an agent or terminal to
-  focus its pane, a sub-agent to peek at it. Right-click a heading for Herdr's space menu.
-  Click a machine's header to fold its card, or a project's chevron to fold the project; a
-  folded project shows how many terminals it has and its most urgent state. The **+** on a
-  machine's header starts a new space on that machine.
-- **See a tab's agents together.** Agents that share a tab are joined by a bracket in the
-  project's colour, under the tab's name, breathing while any of them works. Each shows
-  its own title. Click the tab's name to rename it in place (Enter keeps it, Escape drops
-  it, empty gives the tab its number back).
-- **Walk the list with keys.** Alt+↑ and Alt+↓ move one agent or terminal at a time, in the
+- **Find a worktree.** A project's logo and name sit above its worktrees. Tabs in
+  different worktrees of the same repo get separate headings, even in one space.
+  Green means there's work to push, red means there's work to pull. Hover over a
+  worktree for its path and full branch name.
+- **Open a pane.** Click an agent or terminal to focus it. Click a sub-agent to
+  peek at it. Right-click a space heading for Herdr's space menu. When a space
+  spans several checkouts, right-click a single-tab heading for the tab menu.
+- **Fold a group.** Click a machine's header or the arrow beside a checkout.
+  A folded checkout shows its terminal count and most urgent state. The **+** on
+  a machine's header starts a space there, even when the card is empty.
+- **Rename a shared tab.** A bracket joins the agents in a tab. When an unnamed tab
+  is the only one in a worktree, the worktree heading doubles as its label. An author
+  and reviewer whose terminals both carry the same `issue` label, such as
+  `project#380`, share one heading, `issue-380`. Click
+  the label to rename the tab in Herdr. Enter saves, Escape cancels and clearing
+  the name restores the automatic label. Raster leaves the tab's name alone until
+  you edit it.
+- **Walk the list with keys.** With the [key bindings installed](#install),
+  Alt+↑ and Alt+↓ move one agent or terminal at a time, in the
   order the list shows, and wrap at the ends. Herdr's own next/previous-agent commands
   (`agent.next`, `agent.prev`) follow the same order.
 - **Narrow it to a rail.** Drag the sidebar under 160px wide and each space becomes a
@@ -60,23 +57,22 @@ where you are and move between agent sessions without hunting.
 
 ## Install
 
-Raster 0.2.0 is built from the Spaces mod of Herdr 0.1.15 and was checked on the Herdr
-desktop app 0.1.16. It runs `git`, a one-off probe of each machine and a few other programs; see
-[What it runs on your machines](#what-it-runs-on-your-machines) before you add it.
-
-Download `raster-<version>.zip` from the
-[latest release](https://github.com/temet-ai/herdr-raster/releases/latest), or clone the
-repo (`git clone https://github.com/temet-ai/herdr-raster.git`); then, from the unzipped
-or cloned folder:
+Start the [Herdr desktop app](https://herdr.dev) first. The current source was
+checked on Herdr 0.1.21. Read [what Raster runs on your machines](#what-it-runs-on-your-machines)
+before installing. Use the source checkout for automatic issue names on shared tabs.
 
 ```sh
+git clone https://github.com/temet-ai/herdr-raster.git
+cd herdr-raster
 cp -r mods/raster ~/.config/herdr-app/mods/
 cp layouts/main-raster.json ~/.config/herdr-app/layouts/
 herdr-app check ~/.config/herdr-app/mods/raster
 herdr-app do layout.switch '{"name":"main-raster"}'
 ```
 
-To upgrade, copy the new release's `mods/raster` over the old one the same way; your
+For a [tagged release](https://github.com/temet-ai/herdr-raster/releases/latest),
+unzip `raster-<version>.zip` and start at the first `cp` command in the extracted
+folder. To upgrade, copy the new `mods/raster` over the old one the same way. Your
 project logos are kept. What changed in each release is in [CHANGELOG.md](CHANGELOG.md),
 and how releases are made in [docs/RELEASING.md](docs/RELEASING.md).
 
@@ -85,8 +81,10 @@ and how releases are made in [docs/RELEASING.md](docs/RELEASING.md).
 `main-raster` is Herdr's own `main` layout with the spaces and agents lists replaced by
 Raster; `ctrl-shift-l` switches back to any other layout.
 
-For Alt+↑ and Alt+↓, merge the `layout:main-raster` section of this repository's
-`keys.json` into `~/.config/herdr-app/keys.json` (Herdr's own keys file; edit it by hand):
+For Alt+↑ and Alt+↓, add this entry inside the outer braces of
+`~/.config/herdr-app/keys.json`, separated from other entries by a comma.
+If `layout:main-raster` exists, put the two bindings inside it. Choose other
+keys if you already use these in that layout.
 
 ```json
 "layout:main-raster": { "alt-up": "raster.prev", "alt-down": "raster.next" }
@@ -156,9 +154,10 @@ own PNG at that path; it wins over any found one.
 Herdr asks you to know this before adding a mod. Raster runs programs and reads files
 outside its own folder:
 
-- **git, on the space's machine**: `rev-parse`, `symbolic-ref` and `rev-list` in each
-  space's folder, to read the repo, branch and ahead/behind counts. It reads only refs, not
-  the working tree. It looks again when a command or an agent's turn ends in that space,
+- **Git on the space's machine** runs `rev-parse`, `symbolic-ref` and `rev-list` in the
+  first terminal folder of each tab. Tabs in the same folder share a lookup. Raster
+  reads the repo, branch and ahead/behind counts from Git's refs. It looks again
+  when a command or an agent's turn ends in that space,
   when a local repo's `.git` changes, when a machine comes back, and otherwise once a minute
   while the window is in front.
 - **One probe per machine**, once: `uname`, `/proc/device-tree/model` and `/etc/os-release`,

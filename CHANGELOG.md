@@ -24,6 +24,15 @@ Sections use these headings, leaving out any with nothing in them: **New**,
 
 ### Changed
 
+- **Tasks take one line.** Raster removes the matching folder and state from
+  Codex titles. Hover for the full title and path. Narrow sidebars show `!` when
+  an agent needs you.
+- **A shared tab can use its issue as the heading.** An author and reviewer can
+  sit together under `issue-380` without a separate “Tab 1” line. Click the label
+  to rename the tab. Clearing a custom name restores the automatic label.
+- **Branches fit beside their headings.** A matching worktree name takes the
+  branch colour when there is work to push or pull. Empty machines keep the
+  **+** in their header and lose the second new-space button.
 - **Raster does much less in the background.** Git is asked twice per place instead of
   four times, at most six places at once, and only when a branch or ref changed, not on
   every `git status` an agent runs. The machine list is read when Herdr's machines change
@@ -35,6 +44,9 @@ Sections use these headings, leaving out any with nothing in them: **New**,
 
 ### Fixed
 
+- **Tabs in different worktrees get their own headings.** Raster used the
+  first terminal's checkout for a whole space. Each worktree now folds separately
+  and the agent keys follow the displayed order.
 - **Agents launched by command or alias don't stick on the command name.** When a
   terminal's title was still the running command or launcher (such as `ag` or `agy`
   for Antigravity), Raster showed that instead of the session's `session_name` or

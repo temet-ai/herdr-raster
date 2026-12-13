@@ -16,7 +16,7 @@ The mod fills the `spaces` block of the sidebar (268px wide in `main-raster`) on
   `dim`, and a 26px **+** (new space, 14px icon) on the right.
 - **The list**, 8px side padding, 14px at the bottom, a scrollbar always shown.
 - **Machine cards**, once any machine other than this computer is known (with one computer
-  the list has no cards). 8px apart. Each card: radius 10, 4px padding, a 1px border in the
+  the list has no cards). 8px apart. Each card: radius 10, 3px padding, a 1px border in the
   machine's colour (alpha `50`, `c0` when the shown space is on it, `border` when the
   machine is away), filled with its colour at `0a` (`foreground` at `05` when away).
   - **Machine header**, 32px, radius 7: a 24px tile (radius 7, the machine's colour at
@@ -30,8 +30,8 @@ The mod fills the `spaces` block of the sidebar (268px wide in `main-raster`) on
     "Copied" once pressed). A machine whose name now answers with a different core shows
     "rebuilt ·" and **Connect** ("Connecting…" while it works, the error in `blocked` if
     it fails), and nothing else in its card.
-  - **A machine with no spaces** shows a 28px "New space there" row with a 12px **+**, in
-    `dim`; "Loading…" while its layout loads.
+  - **A machine with no spaces** uses the 12px **+** in the header. While loading
+    it shows “Loading…”. The narrow rail keeps its own **+** below the machine icon.
   - **Machine kinds**, icon and colour: Omarchy (`accent`), Raspberry Pi `#d6336c`, macOS
     `#b4bcc6`, Windows (WSL) `#3b8eea`, container `#2496ed`, FreeBSD `#c0392b`, Ubuntu
     `#e95420`, Debian `#d70a53`, Fedora `#51a2da`, Arch Linux `#1793d1`, EndeavourOS
@@ -43,49 +43,51 @@ The mod fills the `spaces` block of the sidebar (268px wide in `main-raster`) on
   - **The shown space's card** has a rainbow edge in place of the border: 1.5px of a hue
     strip showing round an opaque inner card (radius 8.5, `chrome`, then the machine's
     colour at `0a`, 2.5px padding).
-- **Project headings**, 28px tall, 5px above, 3px top padding, 8px side padding, radius 6:
-  an 18px tile (the repo's logo, else the space's first letter, white bold 10.5px on the
-  space's colour, radius 4); the name in capitals (monospace 11px semibold, at most 150px,
-  `foreground` for the shown space, else `muted`), 7px after the tile; then, filling the
-  rest of the row, a 1.5px line in the space's colour along the top. The shown space's line
-  is full colour and runs on 10.5px past the row into the card's frame; the others are at
-  alpha `73` and stop short. Under the line's right end, monospace 10px: the branch and the
-  fold chevron.
-  - The branch shows when it isn't `main`, `master` or the space's own name, or when there
-    is work to push or pull. No counts; its colour is the state: `ansi2` ahead, `ansi1`
-    behind, `dim` in step. A detached head shows `(detached)`.
-  - The space's colour is one of six, `ansi6 ansi3 ansi4 ansi5 ansi2 ansi1`, drawn as
-    `#22a99a #e3814f #5b8def #8b7cf6 #3fae6a #d9649a`; a new space gets the least used.
-  - A worktree's space sits under its checkout's heading, its tile replaced by a 13px
-    `dim` branch icon, 22px further in. With no space in the main checkout on that
-    machine, its repo still gets a heading (logo or letter, name, a dim rule; nothing to
-    click) and every worktree space of that repo goes under it.
-  - Several spaces in one checkout are one project: one heading, all their terminals under
-    it.
-- **Agent rows**, at least 24px, 3px vertical padding, 16px in, 9px gaps, 11.5px: the
-  program's 14px icon; what the agent is doing (a tab name someone typed when it is the
-  tab's one agent, else the agent's own title, else its program; its folder and " · "
-  first when it works outside the space's folder), wrapping to more lines rather than
-  truncating, `muted` when idle and not focused; then the time in its state (monospace
-  10px `dim`) and its status mark, both aligned with the first line.
-- **Tab-mates**: agents sharing a tab are joined by a bracket in the gutter at 5px, 2px
-  in the space's color. It starts with a rounded corner at the tab's name (a 16px row,
-  monospace 9.5px uppercase in the space's color at 85%, "TAB n" when nobody named it;
-  clicking it renames the tab in place: Enter or clicking away keeps it, Escape drops it,
-  an empty name gives the tab its number back),
-  ticks in to 2px short of each agent's icon centre, runs plainly past sub-agent rows and
-  ends in a rounded corner at the last agent. At 60% opacity, breathing between 50% and
-  100% every 2.6s while any of them works and the window is in front.
+- **Project headings** are 24px tall with 5px above and 8px side padding. Use the
+  repo logo or an 18px tile with the first letter or emoji, then the uppercase name
+  in 12px semibold monospace. A 1px rule in the space's colour fills the gap before
+  the branch and fold control. The active rule uses full colour, the others alpha `65`.
+  - Draw `ansi6 ansi3 ansi4 ansi5 ansi2 ansi1` as `#22a99a #e3814f #5b8def #8b7cf6 #3fae6a #d9649a`.
+    Give a new space the least used colour.
+  - **Worktrees** start 16px further in with a 13px branch icon and an 11px name
+    in its original case. The heading is 21px tall with 1px above. Worktrees share
+    a project heading even when the main checkout has no space on this machine.
+  - The branch sits on the same line in 10.5px monospace. Keep the start when
+    shortening it. Hide `main` and `master` in sync, and skip branches that repeat
+    the heading. Use `ansi2` for ahead, `ansi1` for behind, `dim` for in sync.
+    When the branch repeats the heading or has too little room, put the Git colour
+    on the name for ahead and behind. Shorten long worktree names in the middle.
+- **Agent rows** are 24px tall, indented 16px from the left plus the worktree
+  indent. Reserve 14px for the icon. Use 9px gaps and 11.5px text. Truncate the
+  task to one line, muted when idle and unfocused. Align time (10px monospace)
+  and state at the right. Use a named tab's text for its sole agent, otherwise
+  the live title, saved session name or program. Remove Codex's trailing folder
+  and optional Working, Thinking, Ready or Waiting only when the folder matches
+  that pane.
+- **Shared tabs** use a 2px bracket in the space's colour. If one shared tab
+  occupies a worktree, its automatic label doubles as the worktree heading.
+  The bracket starts beside its first agent. A distinct user name gets its
+  own 16px row in 9.5px monospace above the bracket. If every agent reports
+  the same `issue` label (`project#380`), use `issue-380` for the automatic
+  issue label and keep the individual folders in the tooltips. A tab with
+  no name or issue outside a worktree uses “Tab n”.
+  Click a label to edit. Enter or blur saves, Escape cancels, clearing the
+  field restores the automatic label. Keep the bracket at 60% opacity or
+  animate 50–100% every 2.6s when working in the foreground.
 - **Sub-agent rows** under their agent, 24px, 11px: tree lines (1.5px `input`, a rounded
   elbow at each), the 13px program icon, the name in `muted` (`foreground` and a `raised`
   fill while peeked), and a status mark.
 - **Terminal rows** (shells, editors, servers) after the agents, 24px, 11.5px: the program
   icon and its title in `muted` (`foreground` when focused). When it works outside the
   space's folder, the folder leads and the title follows in 11px `dim`.
-- **The focused agent or terminal** gets a flat tint of its space's colour (alpha `2b`),
-  reaching 2.5px past the row on each side; as the card's last row it fills to the card's
-  bottom with rounded bottom corners (8.5).
-- **While the list has the keyboard**: a 2px `accent` right edge.
+- **The focused agent or terminal** gets a `selected` background and a 2×18px
+  stripe in the space's colour. Extend the background 2.5px to the frame and
+  round the last row's bottom corners at 8.5px.
+- **While the list has the keyboard** show a 2px `accent` right edge.
+
+Below 290px replace “Needs you” with a 14px-wide `!`. Below 240px use an 8px
+worktree indent, 5px gaps on agent rows and leave the time, secondary folder
+and branch text in the tooltips.
 
 Narrower than 160px, the list becomes a rail: per machine its 13px icon (with a 6px dot,
 `ansi2` or `dim`, for another machine), then one 32×26px cell per space with its number
@@ -103,14 +105,16 @@ in it is done or needs you, else `·`, in that status's colour.
   status, done included, and gets no row of its own unless pinned.
 - **Time in state:** `<1m`, then minutes, hours, days (`14m`, `3h`, `2d`). The clock
   restarts when the state changes; done and idle count as one state. Kept across restarts.
-- **Clicks:** a heading shows its space; an agent or terminal row focuses its pane; a
-  sub-agent opens a peek of it, or its pane when it has one. A project's chevron folds it: folded, it shows the count of
-  its terminals and its most urgent state. A click on a machine's header folds the card.
-  Right-click a heading for Herdr's space menu. **+** makes a new space (on that machine
-  from a machine's header or its "New space there"). On the rail, a machine needing a
-  login opens Herdr's machine settings.
-- **Hover:** rows, headings, chevrons and buttons take `hover`; agent rows show the folder,
-  program, machine and tab; terminal rows the folder and program.
+- **Clicks** on a space heading select it. A heading for one of several
+  checkouts in a space focuses its first listed pane. A terminal or agent row
+  focuses its pane. A sub-agent opens its pane or a peek. Fold a machine from its
+  header or a checkout with the arrow. Show the hidden terminal count and most
+  urgent state on a folded checkout. Right-click a single-tab heading in a space
+  with several checkouts for the tab menu. Other space headings open the space
+  menu. The **+** on a machine starts a space there.
+- **Hover** over an agent for the full title, folder, program, machine, tab,
+  state and elapsed time. Terminal rows show the folder and program. A checkout
+  heading shows the path and branch.
 - **Drag:** a heading onto another on the same machine moves the space (half transparent
   while dragged, a 2px `accent` line where it lands). A machine's header onto another card
   puts the machine above it (top half) or below it (bottom half), with a 2px `accent` line
@@ -127,8 +131,10 @@ in it is done or needs you, else `·`, in that status's colour.
 - **What moves:** the rainbow strip, there and back, only while the window is in front: by
   default one step a minute (eight steps a sweep), or smoothly (a sweep every 16s, linear).
   The palette's Rainbow commands (`raster.rainbow`, `-motion`, `-faster`, `-slower`) switch
-  and tune it, kept in `localStorage` `rainbow`. Spinners turn. Nothing else animates.
-- **Git** is read when a space appears or changes folder, when a command or an agent's turn
+  and tune it, kept in `localStorage` `rainbow`. Working spinners and brackets animate in front.
+- **Git** uses the first terminal with a folder on each tab. Group by machine,
+  repo and checkout. Keep split panes together. Only real spaces participate
+  in `space.move`. Read Git when a tab appears or changes folder, when an agent's turn
   ends in that repo, when a machine's layout is back, when a local repo's git folder
   changes, and otherwise once a minute while the window is in front (not for folded
   machines). A new space waits up to 1.5s for its git before it shows, so a worktree
@@ -136,7 +142,7 @@ in it is done or needs you, else `·`, in that status's colour.
 
 ## Built from
 
-- `mods/raster/`: `main.js`, `mod.json` (`"focusable": true`, version 0.1.0,
+- `mods/raster/`: `main.js`, `mod.json` (`"focusable": true`, version 0.2.0,
   `cloned_from` Herdr's `spaces` 0.1.15), `icons/`. The agent rows follow Herdr's shipped
   `agents` mod.
 - `layouts/main-raster.json`: Herdr's `main` with its `spaces` and `agents` blocks replaced
@@ -153,11 +159,11 @@ in it is done or needs you, else `·`, in that status's colour.
 - Shipped mods: art from `workspace-chrome` (`plus`, `chevron-down`, `chevron-right`,
   `spinner`, `branch`, `server`, `monitor` SVGs); `menu` for the right-click popup
   (`openOverlay({mod: "menu", kind: "popup", width: 200, height: 260, props: {tab:
-  "space", target: {id}}})`).
+  "space", target: {id}}})`) or `{tab: "tab", target: {id, space}}` for a tab.
 - `herdr` functions: `spaces machines panes agents terminals focused setAgentOrder run
   nextCommand openOverlay settings exec hc theme shared setShared watchFolder window layout
-  appHome home props`. Commands run: `space.select space.move space.new pane.focus pane.go
-  terminal.peek app.settings`. `hc machine ls --json` when `machines()` changes and
+  appHome home props checking readTextFile notify`. Commands run: `space.select space.move space.new pane.focus pane.go
+  terminal.peek app.settings tab.rename`. `hc machine ls --json` when `machines()` changes and
   once a minute while the window is in front; `hc machine rm` and
   `hc machine add` for **Connect**.
 - Shared values: `space.colors` (read and written).
