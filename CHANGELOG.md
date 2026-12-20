@@ -10,6 +10,13 @@ Sections use these headings, leaving out any with nothing in them: **New**,
 
 ## Unreleased
 
+### Fixed
+
+- **A tab that changes to another repo moves to that repo's heading.** It used
+  to stay under the project its space began in, with the new folder in front of
+  its name. It now joins the repo's heading, or gets one if the repo has none.
+  Tabs in a space you named stay together under that name.
+
 ## 0.3.0 (2026-12-13)
 
 ### New

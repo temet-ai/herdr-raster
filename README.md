@@ -33,6 +33,8 @@ check how long it's been waiting and click its row to focus the pane.
   puts it above, the bottom half below. The order is kept.
 - **Find a worktree.** A project's logo and name sit above its worktrees. Tabs in
   different worktrees of the same repo get separate headings, even in one space.
+  A tab whose terminal changes to another repo moves to that repo's heading, unless
+  you named its space.
   Green means there's work to push, red means there's work to pull. Hover over a
   worktree for its path and full branch name.
 - **Open a pane.** Click an agent or terminal to focus it. Click a sub-agent to

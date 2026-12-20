@@ -133,7 +133,9 @@ in it is done or needs you, else `·`, in that status's colour.
   The palette's Rainbow commands (`raster.rainbow`, `-motion`, `-faster`, `-slower`) switch
   and tune it, kept in `localStorage` `rainbow`. Working spinners and brackets animate in front.
 - **Git** uses the first terminal with a folder on each tab. Group by machine,
-  repo and checkout. Keep split panes together. Only real spaces participate
+  repo and checkout. A tab in another repo than its space joins that repo's
+  heading, or gets one after its space's project; in a space with a chosen name it
+  stays, its folder in front. Keep split panes together. Only real spaces participate
   in `space.move`. Read Git when a tab appears or changes folder, when an agent's turn
   ends in that repo, when a machine's layout is back, when a local repo's git folder
   changes, and otherwise once a minute while the window is in front (not for folded

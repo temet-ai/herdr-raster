@@ -180,8 +180,15 @@ function tabFolders(ps) {
   for (const p of ps) if (p.terminal && p.cwd && !folders.has(p.tab)) folders.set(p.tab, p.cwd);
   return folders;
 }
+// A project's rows: its heading, then those sharing it and its worktrees.
+function groupEnd(rows, i) {
+  for (i++; i < rows.length && !rows[i].lead && (rows[i].head || rows[i].tree); ) i++;
+  return i;
+}
 const issueName = (issue) => "issue-" + issue.split("#")[1];
 const base = (path) => path.replace(/\/+$/, "").split("/").pop();
+// Someone chose this space's name: one that is only the folder it began in is a place.
+const chosenName = (w) => w.named && w.name !== base(w.folder ?? "");
 // Changes made outside Herdr (an editor's save, a commit in another app): looked
 // for this often, in repos the list shows, while the window is in front.
 const FALLBACK = 60000;
@@ -784,9 +791,11 @@ export default class Spaces extends View {
 
   // Split the display after ordering the real spaces. Tabs in another worktree
   // have their own fold and keyboard stops. A split always stays with its tab.
+  // A tab that moved to another repo goes under that repo, unless the space has a
+  // chosen name: then it stays with its space, its folder in front.
   sections(rows, collapsed) {
     const folders = tabFolders(this.ps);
-    const out = [], pending = [];
+    const out = [], pending = [], moved = [];
     for (const r of rows) {
       // Finish all the spaces sharing the main checkout before its worktrees.
       if (!r.head) out.push(...pending.splice(0));
@@ -794,7 +803,7 @@ export default class Spaces extends View {
       const agents = this.bySpace.get(w.id) ?? [], shells = this.shellsBySpace.get(w.id) ?? [];
       const first = { ...r, key: r.head?.id ?? w.id, agents: [], shells: [] };
       out.push(first);
-      if (collapsed || !g) {
+      if (collapsed) {
         first.agents = agents;
         first.shells = shells;
         continue;
@@ -807,19 +816,21 @@ export default class Spaces extends View {
         const terms = shells.filter((p) => p.tab === tab.id);
         if (!list.length && !terms.length) continue;
         const git = this.git[locationKey(w, folders.get(tab.id))];
-        const checkout = git?.repo === g.repo ? git : g;
-        const issue = checkout.linked && git === checkout ? this.issueOf(list) : null;
-        const id = issue && base(checkout.top) !== issueName(issue) ? issue : checkout.top;
+        const away = Boolean(git) && git.repo !== g?.repo && !chosenName(w);
+        const checkout = away || (git && git.repo === g?.repo) ? git : g;
+        const issue = checkout?.linked && git === checkout ? this.issueOf(list) : null;
+        const id = issue && base(checkout.top) !== issueName(issue) ? issue : checkout?.top;
         let section = groups.get(id);
         if (!section) {
-          const primary = checkout.top === g.top && !first.agents.length && !first.shells.length;
+          const primary = !away && checkout?.top === g?.top && !first.agents.length && !first.shells.length;
           section = primary ? first : {
-            w: { ...w, named: false }, i: r.i, g: checkout, tree: true,
+            w: { ...w, named: false }, i: r.i, g: checkout, tree: !away,
             key: w.id + ":" + id, agents: [], shells: [],
           };
           section.issue = issue;
           section.tab = tab;
           groups.set(id, section);
+          if (away) section.from = first;
           if (!primary) extras.push(section);
         } else {
           section.tab = null;
@@ -830,7 +841,7 @@ export default class Spaces extends View {
         if (tab.active) active = section;
       }
       if (extras.length) {
-        pending.push(...extras);
+        for (const section of extras) (section.from ? moved : pending).push(section);
         for (const section of [first, ...extras]) {
           section.w = { ...section.w, active: w.active && section === active };
           section.target = (section.agents[0] ?? section.shells[0])?.pane;
@@ -838,13 +849,39 @@ export default class Spaces extends View {
       }
     }
     out.push(...pending);
+    for (const r of moved) this.rehome(r, out);
+    out.forEach((r, i) => {
+      if (r.lead) r.lead = { ...r.lead, on: out.slice(i, groupEnd(out, i)).some((x) => x.w.active) };
+    });
     // The worktree already names a single shared, unnamed tab. Its heading
     // doubles as the editable tab label, with the bracket below it.
     for (const r of out) {
       r.name = this.title(r);
-      if (r.tree && r.agents.length > 1 && r.tab && (!r.tab.named || r.tab.name === r.name)) r.sharedTab = r.tab;
+      if (r.tree && !r.head && r.agents.length > 1 && r.tab && (!r.tab.named || r.tab.name === r.name)) r.sharedTab = r.tab;
     }
     return out;
+  }
+
+  // Where a section that left its space's repo goes: under the heading its checkout
+  // already has, else among its repo's worktrees, else a heading of its own after the
+  // project its space is under (several from one space stay in tab order).
+  rehome(r, out) {
+    const { g, from } = r;
+    const same = (x) => !x.head && x.g?.repo === g.repo;
+    const host = out.find((x) => same(x) && x.g.top === g.top && (!g.linked || (x.issue ?? null) === (r.issue ?? null)));
+    if (host) {
+      host.tab = null; // its heading speaks for more than one tab now
+      Object.assign(r, { head: host.w, key: host.key, tree: host.tree });
+      let at = out.indexOf(host) + 1;
+      while (out[at]?.key === host.key) at++;
+      out.splice(at, 0, r);
+      return;
+    }
+    const project = out.findIndex(same);
+    r.tree = project !== -1 || g.linked;
+    if (project === -1 && g.linked) r.lead = { g, on: false };
+    out.splice(groupEnd(out, project === -1 ? out.indexOf(from.last ?? from) : project), 0, r);
+    if (project === -1) from.last = r;
   }
 
   // The rows, under a header per machine once one isn't this computer.
@@ -1022,7 +1059,7 @@ export default class Spaces extends View {
   // is in now, the same place its logo comes from. A name that is only the folder the
   // space began in (mike's spawn names spaces so) is a place, not a name: it follows too.
   title({ w, g, tree, issue }) {
-    const chosen = w.named && w.name !== base(w.folder ?? "");
+    const chosen = chosenName(w);
     if (issue && (!chosen || /^issue-\d+$/.test(w.name))) return issueName(issue);
     if (tree && g && !g.linked) return g.branch;
     if (chosen || !g) return w.name;
