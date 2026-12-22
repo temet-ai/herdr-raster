@@ -25,6 +25,10 @@ Sections use these headings, leaving out any with nothing in them: **New**,
   to stay under the project its space began in, with the new folder in front of
   its name. It now joins the repo's heading, or gets one if the repo has none.
   Tabs in a space you named stay together under that name.
+- **Spaces in the same folder share a heading when the folder isn't in git.**
+  Raster only grouped spaces by repo, so a project without one got a new heading,
+  in a new colour, for every space opened in it. A space you gave another name
+  keeps its own heading.
 
 ## 0.3.0 (2026-12-13)
 

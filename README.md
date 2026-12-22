@@ -14,7 +14,7 @@ check how long it's been waiting and click its row to focus the pane.
 | Where you are | The shown space is highlighted | The current machine has a rainbow edge. The selected row has a stripe in its space's colour. |
 | Moving between sessions | Alt+↑/↓ go to the previous or next agent in the Agents list, apart from the spaces | Alt+↑/↓ go one agent or terminal at a time, down the list as you see it, across projects and machines, skipping what you've folded; Herdr's next/previous-agent commands follow the same order |
 | Machines | A group of spaces per machine | A card per machine, with an icon and colour for its OS, in the order you drag them into |
-| One project, several spaces | One entry per space | One heading per checkout; a worktree sits under its checkout |
+| One project, several spaces | One entry per space | One heading per checkout, or per folder outside git; a worktree sits under its checkout |
 | A project at a glance | The space's letter | The repo's logo, its branch, and green or red when there's work to push or pull |
 
 ## What you can do with it

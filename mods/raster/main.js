@@ -715,10 +715,13 @@ export default class Spaces extends View {
     const list = sp.map((w, i) => ({ w, i, g: this.git[where(w, ps)] ?? null }));
     const mains = new Set(list.filter((r) => r.g && !r.g.linked).map((r) => r.g.repo));
     const nested = (r) => r.g?.linked && mains.has(r.g.repo);
+    // Spaces with the same project share one heading: a repo's main checkout or, for a
+    // folder that isn't in git, the folder and the name the heading would show.
+    for (const r of list) if (!r.g?.linked) r.project = r.g?.repo ?? JSON.stringify([where(r.w, ps), r.w.name]);
     const out = [];
-    const placed = new Set(); // repos whose spaces are listed (after the first of its spaces)
+    const placed = new Set(); // projects whose spaces are listed (after the first of its spaces)
     for (const r of list) {
-      if (nested(r) || (r.g && !r.g.linked && placed.has(r.g.repo))) continue;
+      if (nested(r) || (r.project && placed.has(r.project))) continue;
       // Worktrees whose main checkout has no space here go under a heading for their
       // repo (`lead`), all of that repo's together, rather than each standing alone
       // under its folder's name.
@@ -730,14 +733,12 @@ export default class Spaces extends View {
         kids.forEach((k, n) => out.push({ ...k, tree: true, lead: n === 0 ? { g: r.g, on } : null }));
         continue;
       }
-      // Other spaces in the same checkout are the same project: their terminals go
-      // under this space's heading (`head`), with no heading of their own.
-      const same = r.g && !r.g.linked ? list.filter((k) => k !== r && k.g && !k.g.linked && k.g.repo === r.g.repo) : [];
+      // Other spaces in the same project: their terminals go under this space's
+      // heading (`head`), with no heading of their own.
       out.push({ ...r, tree: null });
-      if (!r.g || r.g.linked) continue;
-      placed.add(r.g.repo);
-      same.forEach((k) => out.push({ ...k, tree: null, head: r.w }));
-      const kids = list.filter((k) => nested(k) && k.g.repo === r.g.repo);
+      placed.add(r.project);
+      list.filter((k) => k !== r && k.project === r.project).forEach((k) => out.push({ ...k, tree: null, head: r.w }));
+      const kids = r.g ? list.filter((k) => nested(k) && k.g.repo === r.g.repo) : [];
       kids.forEach((k) => out.push({ ...k, tree: true }));
     }
     // Simulate the batch so later indexes include earlier moves. An attempted
