@@ -20,9 +20,9 @@ check how long it's been waiting and click its row to focus the pane.
 ## What you can do with it
 
 - **See which agent needs you.** Raster uses the state Herdr reports for each agent.
-  A spinner means working, “Needs you” means blocked,
-  a filled dot means done and a ring means idle. Narrow sidebars show `!` for a blocked
-  agent. Each task takes one line. Hover for the full title, folder, tab and time in
+  An agent's icon keeps its own colours while it works. It turns green when the agent
+  stops, and grey after an hour. A blocked agent also says “Needs you”, or `!` in a
+  narrow sidebar. Each task takes one line. Hover for the full title, folder, tab and time in
   that state. Sub-agents sit under their parent. Plain terminals follow the agents.
 - **See every machine as a card.** On one computer you see the list without cards.
   Add a machine through Herdr (`hc machine add --help`) and each gets its own card

@@ -96,13 +96,14 @@ in it is done or needs you, else `·`, in that status's colour.
 
 ## How it behaves
 
-- **Agent status marks:** working is a 12px `working` spinner, one turn every 0.9s (held
-  still while the window isn't in front);
-  blocked is a "Needs you" pill (18px tall, 6px padding, radius 5, 10.5px semibold
-  `blocked` on `blocked` at alpha `26`); done is a 7px `done` dot; idle is a 7px ring
-  (1.5px, `idle`). Sub-agents never show done (their parent's done is the news); a
-  sub-agent's error shows as blocked. A kept sub-agent (one with a pane) keeps its own
-  status, done included, and gets no row of its own unless pinned.
+- **Agent status:** the agent's icon is the mark. Working and blocked keep the icon's own
+  colours; done and idle draw it as an `svg` in `ansi2`, or in `dim` once that state has
+  lasted over an hour. An icon that isn't an SVG keeps its colours. Blocked adds "Needs
+  you" (10.5px semibold `blocked`, no background), or `!` when narrow. A folded checkout
+  shows its most urgent agent's icon at 12px before the count. A sub-agent's error shows
+  as blocked. A kept sub-agent (one with a pane) keeps its own status and gets no row of
+  its own unless pinned. Raster shares the panes quiet for over an hour as
+  `shared("agents.old")`, for a tab bar or pane header that colours the same icon.
 - **Time in state:** `<1m`, then minutes, hours, days (`14m`, `3h`, `2d`). The clock
   restarts when the state changes; done and idle count as one state. Kept across restarts.
 - **Clicks** on a space heading select it. A heading for one of several
@@ -131,7 +132,8 @@ in it is done or needs you, else `·`, in that status's colour.
 - **What moves:** the rainbow strip, there and back, only while the window is in front: by
   default one step a minute (eight steps a sweep), or smoothly (a sweep every 16s, linear).
   The palette's Rainbow commands (`raster.rainbow`, `-motion`, `-faster`, `-slower`) switch
-  and tune it, kept in `localStorage` `rainbow`. Working spinners and brackets animate in front.
+  and tune it, kept in `localStorage` `rainbow`. Nothing else
+  moves: each frame of a native animation redraws the whole window.
 - **Git** uses the first terminal with a folder on each tab. Group by machine,
   repo and checkout. A tab in another repo than its space joins that repo's
   heading, or gets one after its space's project; in a space with a chosen name it
@@ -159,7 +161,7 @@ in it is done or needs you, else `·`, in that status's colour.
   watched), whose `session_name` labels an agent whose title is only its program's or
   command's name.
 - Shipped mods: art from `workspace-chrome` (`plus`, `chevron-down`, `chevron-right`,
-  `spinner`, `branch`, `server`, `monitor` SVGs); `menu` for the right-click popup
+  `branch`, `server`, `monitor` SVGs); `menu` for the right-click popup
   (`openOverlay({mod: "menu", kind: "popup", width: 200, height: 260, props: {tab:
   "space", target: {id}}})`) or `{tab: "tab", target: {id, space}}` for a tab.
 - `herdr` functions: `spaces machines panes agents terminals focused setAgentOrder run
@@ -218,8 +220,8 @@ in it is done or needs you, else `·`, in that status's colour.
 - With another machine added, each machine is a card with its own icon and colour, and the
   shown space's card has the moving rainbow edge.
 - A repo with a logo shows the logo on its heading; one without shows its letter.
-- An agent's row goes from spinner to "Needs you" to dot as it works, asks and finishes,
-  and its time restarts at each change.
+- An agent's icon has its own colours as it works, with "Needs you" when it asks, and
+  turns green when it finishes. Its time restarts at each change.
 - Alt+↓ from the first row visits each agent and terminal in list order and wraps.
 - Dragging a machine's header onto the bottom half of another card moves it below that
   card, and the order survives a restart.

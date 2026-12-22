@@ -10,6 +10,15 @@ Sections use these headings, leaving out any with nothing in them: **New**,
 
 ## Unreleased
 
+### Changed
+
+- **An agent's icon shows its status.** It keeps its own colours while the agent
+  works, turns green when the agent stops and grey after an hour. This replaces
+  the spinner, the ring and the done dot. “Needs you” is now plain text.
+- **Raster uses less CPU while agents work.** The spinner and the pulsing tab
+  bracket made Herdr redraw the whole window for every frame. Both are gone; the
+  bracket stays solid while an agent in the tab works.
+
 ### Fixed
 
 - **A tab that changes to another repo moves to that repo's heading.** It used

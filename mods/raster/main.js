@@ -139,19 +139,19 @@ function icon(p, size, color) {
   return p.tint ? svg(p.icon).size(size).flex_none().text_color(color) : image(p.icon).w(size).h(size).flex_none();
 }
 
-// `still`: the window isn't in front, so a spinner holds still (each frame of one
-// redraws the whole window).
-function statusMark(t, status, still = false, compact = false) {
-  if (status === "working") {
-    const mark = svg("mods/workspace-chrome/spinner.svg").size(12).mx(1).flex_none().text_color(t.working);
-    return still ? mark : mark.spin(900);
-  }
-  if (status === "blocked") return h_flex().flex_none().h(18).rounded(5).bg(t.blocked + "26").font_semibold()
-    .text_color(t.blocked).items_center().justify_center()
-    .when(compact, (el) => el.w(14).text_size(12).child("!"))
-    .when(!compact, (el) => el.px(6).text_size(10.5).child("Needs you"));
-  if (status === "idle") return div().size(7).mx(3.5).flex_none().rounded(4).border(1.5).border_color(t.idle ?? t.dim);
-  return div().size(7).mx(3.5).flex_none().rounded(4).bg(status === "done" ? t.done : t.dim + "00");
+// An agent's icon is its status: its own colors while it's busy or needs you, green when
+// it isn't doing anything, grey once that has lasted over an hour. Nothing animates: each
+// frame of a native animation redraws the whole window.
+function agentIcon(p, size, t, status, old) {
+  const quiet = status !== "working" && status !== "blocked";
+  if (!quiet || !p?.icon?.endsWith(".svg")) return icon(p, size, t.foreground);
+  return svg(p.icon).size(size).flex_none().text_color(old ? t.dim : t.ansi2);
+}
+const HOUR = 3600000;
+
+// The one status in words: an agent that waits for you.
+function needsYou(t, compact = false) {
+  return div().flex_none().text_size(compact ? 12 : 10.5).font_semibold().text_color(t.blocked).child(compact ? "!" : "Needs you");
 }
 
 function find(node, id) {
@@ -1150,7 +1150,9 @@ export default class Spaces extends View {
   // A folded checkout reports only the terminals hidden by that fold.
   spaceFold(key, list, t) {
     const open = !this.foldedSpaces.has(key);
-    const status = list.reduce((best, p) => RANK[p.status] > RANK[best] ? p.status : best, "idle");
+    // Its most urgent agent, the most recent of equals.
+    const top = list.filter((p) => p.program?.agent && p.status)
+      .sort((a, b) => RANK[b.status] - RANK[a.status] || this.old(a.address ?? a.terminal) - this.old(b.address ?? b.terminal))[0];
     return h_flex().id(`space-fold-${key}`).flex_none().h(18).px(3).gap(4).items_center().rounded(4)
       .text_size(11).text_color(t.dim).cursor_pointer()
       .hover((s) => s.bg(t.hover).text_color(t.foreground))
@@ -1163,10 +1165,16 @@ export default class Spaces extends View {
         localStorage.setItem("spaces.folded", JSON.stringify([...this.foldedSpaces]));
         cx.notify();
       })
-      .when(!open && status !== "idle", (el) => el.child(statusMark(t, status === "blocked" ? "done" : status, !this.active)
-        .when(status === "blocked", (m) => m.bg(t.blocked))))
+      .when(!open && top?.status === "blocked", (el) => el.child(needsYou(t, true)))
+      .when(!open && Boolean(top?.program?.icon), (el) => el.child(agentIcon(top.program, 12, t, top.status, this.old(top.address ?? top.terminal))))
       .when(!open, (el) => el.child(String(list.length)))
       .child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none());
+  }
+
+  // In the state it's in for over an hour.
+  old(address) {
+    const at = this.changed[address]?.at;
+    return Boolean(at) && Date.now() - at > HOUR;
   }
 
   // Stamps agents whose state changed. Done and idle count as one: looking at a
@@ -1280,7 +1288,6 @@ export default class Spaces extends View {
     const editing = this.renaming?.id === tab.id;
     return div().id(`tab-label-${tab.id}`).relative().flex_none().h(16).mt(2)
       .child(div().absolute().left(5 + this.ind).top(8).bottom(0).w(9).border_l(2).border_t(2).rounded_tl(6).border_color(c)
-        .when(busy && this.active, (el) => el.loop("opacity", { from: 0.5, to: 1, period: 2600 }))
         .when(!busy, (el) => el.opacity(0.6)))
       .when(editing, (el) => el.child(this.renameField(c, t).absolute().left(16 + this.ind).top(-1).right(8)))
       .when(!editing, (el) => el.child(div().id(`tab-name-${tab.id}`).absolute().left(18 + this.ind).top(0).h(16).right(8).flex().items_center()
@@ -1318,7 +1325,7 @@ export default class Spaces extends View {
 
   // One row's piece of the bracket joining a tab's agents: down the gutter left of
   // their icons, curling in to each one, in the space's color. While any of them
-  // works it breathes.
+  // works it is at full strength (no pulse: each frame of one redraws the whole window).
   linked(row, link, busy, w, t) {
     const c = spaceFill(w, t);
     const MID = 12; // an agent row's icon centre, from the row's top
@@ -1328,7 +1335,6 @@ export default class Spaces extends View {
       .when(link === "mid", (el) => el.top(0).bottom(0).border_l(2)
         .child(div().absolute().left(0).top(MID - 1).w(7).h(2).bg(c)))
       .when(link === "through", (el) => el.top(0).bottom(0).border_l(2))
-      .when(busy && this.active, (el) => el.loop("opacity", { from: 0.5, to: 1, period: 2600 }))
       .when(!busy, (el) => el.opacity(0.6));
     return div().relative().flex_none().child(row).child(rail);
   }
@@ -1364,7 +1370,7 @@ export default class Spaces extends View {
   }
 
   agentRow(a, w, t, last) {
-    const pic = icon(a.program, 14, t.foreground);
+    const pic = agentIcon(a.program, 14, t, a.status, this.old(a.address));
     const { what, full, folder, cwd } = this.agentLabel(a, w);
     const when = this.changed[a.address]?.at;
     const elapsed = when ? duration(Date.now() - when) : "";
@@ -1387,12 +1393,13 @@ export default class Spaces extends View {
         .child(what))
       .child(h_flex().h(18).flex_none().gap(5).items_center()
         .when(Boolean(elapsed) && !this.tight, (el) => el.child(div().font_family(mono()).text_size(10).text_color(t.dim).child(elapsed)))
-        .child(statusMark(t, a.status, !this.active, this.width < 290)));
+        .when(a.status === "blocked", (el) => el.child(needsYou(t, this.width < 290))));
   }
 
   subRow(s, t) {
     const k = s.t;
-    const pic = icon(k.program, 13, t.foreground);
+    const status = kidStatus(k, this.listed);
+    const pic = agentIcon(k.program, 13, t, status, this.old(k.address));
     const on = k.address === this.shownAgent;
     return h_flex()
       .id(`sub-${k.address}`)
@@ -1406,7 +1413,7 @@ export default class Spaces extends View {
         .when(l === "└" || l === "├", (el) => el.border_b(1.5).rounded_bl(6))))
       .when(Boolean(pic), (el) => el.child(div().mr(7).child(pic)))
       .child(div().flex_1().min_w(0).truncate().text_color(on ? t.foreground : t.muted).child(k.name || k.template || k.program?.name || k.address))
-      .child(statusMark(t, kidStatus(k, this.listed), !this.active, this.width < 290));
+      .when(status === "blocked", (el) => el.child(needsYou(t, this.width < 290)));
   }
 
   compact({ w, i }, t) {
@@ -1446,9 +1453,13 @@ export default class Spaces extends View {
     if (changed) setShared("space.colors", kept);
     // Agents by space, in model order (space, tab, pane), read once per render.
     const list = agents();
-    this.track(list, Date.now());
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     this.all = terminals();
+    this.track([...list, ...this.all.filter((k) => k.parent && k.state === "live" && !this.listed.has(k.address))
+      .map((k) => ({ address: k.address, status: kidStatus(k, this.listed) }))], Date.now());
+    // For the tabs and pane headers, which color the same icon: panes quiet for over an hour.
+    const old = list.filter((a) => a.status !== "working" && a.status !== "blocked" && this.old(a.address)).map((a) => a.pane).sort();
+    if (JSON.stringify(old) !== JSON.stringify(shared("agents.old") ?? null)) setShared("agents.old", old);
     this.termByAddr = new Map(this.all.map((t) => [t.address, t]));
     this.shownAgent = focused()?.agent;
     this.ps = panes();
